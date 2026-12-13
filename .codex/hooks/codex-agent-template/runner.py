@@ -16,6 +16,8 @@ TARGET_ENV = {
     "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
 }
 CONFIG_ENV = {"GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"}
+# Only unquoted digits adjacent to < or > at a word boundary name a descriptor.
+REDIRECT = re.compile(r"[0-9]*(?:<<<|<<-?|<>|<&|>>|>&|>\||[<>])|&>>?")
 
 
 def read_git(directory, *args, missing_ok=False, data=b""):
@@ -35,40 +37,74 @@ def read_git(directory, *args, missing_ok=False, data=b""):
     return result.stdout
 
 
-def shell_segments(source):
-    """Recognize comments and list separators before shlex removes quoting."""
-    chars = iter(source)
+def shell_word(source, pos, *, target=False):
+    """Read one raw word. Leave quotes and escapes for shlex."""
     buf = []
     quote = ""
-    word_start = True
-    for char in chars:
+    while pos < len(source):
+        char = source[pos]
         if char == "\\" and quote != "'":
-            escaped = next(chars, "")
-            if escaped != "\n":
-                buf.extend((char, escaped))
-                word_start = False
+            pair = source[pos:pos + 2]
+            if len(pair) < 2:
+                raise ValueError("Incomplete shell escape")
+            if pair != "\\\n":
+                buf.append(pair)
+            pos += 2
             continue
+        if target and quote != "'" and source.startswith(("$(", "`"), pos):
+            raise ValueError("Cannot inspect command substitution in a redirect")
         if quote:
             if char == quote:
                 quote = ""
         elif char in "'\"":
             quote = char
-        elif char == "#" and word_start:
-            for char in chars:
-                if char == "\n":
-                    break
-            char = "\n"
+        elif char in " \t\r\n;&|()<>":
+            break
+        buf.append(char)
+        pos += 1
+    if not buf or quote:
+        raise ValueError("Missing or incomplete shell word")
+    return "".join(buf), pos
 
-        if not quote and char in ";&|()\n":
-            if buf:
-                yield "".join(buf)
-                buf.clear()
-            word_start = True
+
+def shell_segments(source):
+    """Remove redirects and their operands before splitting shell command lists."""
+    words = []
+    pos = 0
+    target = False
+    while pos < len(source):
+        char = source[pos]
+        if char in " \t\r":
+            pos += 1
+            continue
+        if source.startswith("\\\n", pos):
+            pos += 2
+            continue
+        if char == "#":
+            pos = source.find("\n", pos)
+            if pos < 0:
+                break
+            continue
+        if target:
+            _, pos = shell_word(source, pos, target=True)
+            target = False
+            continue
+        redirect = REDIRECT.match(source, pos)
+        if redirect:
+            pos = redirect.end()
+            target = True
+        elif char in ";&|()\n":
+            if words:
+                yield " ".join(words)
+                words.clear()
+            pos += 2 if source.startswith(("&&", "||", "|&"), pos) else 1
         else:
-            buf.append(char)
-            word_start = char in " \t\r"
-    if buf:
-        yield "".join(buf)
+            word, pos = shell_word(source, pos)
+            words.append(word)
+    if target:
+        raise ValueError("Missing redirection target")
+    if words:
+        yield " ".join(words)
 
 
 def commands(source, depth=0):
