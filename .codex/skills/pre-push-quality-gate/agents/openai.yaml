@@ -1,0 +1,4 @@
+interface:
+  display_name: "プッシュ前品質ゲート"
+  short_description: "プッシュ前に全変更から確認漏れと後続変更の影響を検証"
+  default_prompt: "$pre-push-quality-gate を使って、実装中の確認結果と変更全体を照合し、最終状態で必要なテストと回帰確認を実行してください。"

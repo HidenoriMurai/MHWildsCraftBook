@@ -1,0 +1,4 @@
+interface:
+  display_name: "セキュリティ品質チェック"
+  short_description: "認証、認可、秘密情報の確認"
+  default_prompt: "$security-quality-check を使って、ローカルのセキュリティ品質チェックを実行してください。"

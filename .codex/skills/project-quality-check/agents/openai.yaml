@@ -1,0 +1,4 @@
+interface:
+  display_name: "プロジェクト品質チェック"
+  short_description: "プロジェクト固有ルールの確認"
+  default_prompt: "$project-quality-check を使って、プロジェクト固有の品質ルールを確認してください。"
