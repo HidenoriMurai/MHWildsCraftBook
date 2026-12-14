@@ -1,6 +1,6 @@
 "use strict";
 
-// 表示確認用。番号・分類は要件定義書、素材・入手先はワイヤーの例を優先した仮データ。
+// 表示確認用。登録順と分類は要件定義書、素材・入手先はワイヤーの例を優先した仮データ。
 const sampleBook = {
   categories: ["回復", "補助", "罠", "調合素材", "その他"],
   materials: [
@@ -26,29 +26,29 @@ const sampleBook = {
     { name: "雷光虫の蓄電素", icon: "catalyst", sources: [{ field: "隔ての砂原", area: "4" }] },
   ],
   recipes: [
-    { number: 1, name: "回復薬", category: "回復", icon: "potion", description: "体力を回復する",
+    { name: "回復薬", category: "回復", icon: "potion", description: "体力を回復する",
       ingredients: ["薬草"] },
-    { number: 2, name: "回復薬グレート", category: "回復", icon: "great", description: "体力を大きく回復する",
+    { name: "回復薬グレート", category: "回復", icon: "great", description: "体力を大きく回復する",
       ingredients: ["回復薬", "ハチミツ"], memo: "クエスト前に準備する" },
-    { number: 4, name: "解毒薬", category: "回復", icon: "antidote", description: "毒の状態を治す",
+    { name: "解毒薬", category: "回復", icon: "antidote", description: "毒の状態を治す",
       ingredients: ["げどく草"] },
-    { number: 5, name: "漢方薬", category: "回復", icon: "medicine", description: "毒を治し、体力を少し回復する",
+    { name: "漢方薬", category: "回復", icon: "medicine", description: "毒を治し、体力を少し回復する",
       ingredients: ["解毒薬", "アオキノコ"] },
-    { number: 9, name: "増強剤", category: "調合素材", icon: "catalyst", description: "調合に使う素材の働きを高める",
+    { name: "増強剤", category: "調合素材", icon: "catalyst", description: "調合に使う素材の働きを高める",
       ingredients: ["にが虫の苦汁", "ハチミツ"] },
-    { number: 19, name: "鬼人薬", category: "補助", icon: "boost", description: "攻撃力を高める",
+    { name: "鬼人薬", category: "補助", icon: "boost", description: "攻撃力を高める",
       ingredients: ["増強剤", "怪力の種"] },
-    { number: 23, name: "硬化薬", category: "補助", icon: "boost", description: "防御力を高める",
+    { name: "硬化薬", category: "補助", icon: "boost", description: "防御力を高める",
       ingredients: ["増強剤", "忍耐の種"] },
-    { number: 27, name: "モドリ玉", category: "その他", icon: "orb", description: "キャンプに戻る",
+    { name: "モドリ玉", category: "その他", icon: "orb", description: "キャンプに戻る",
       ingredients: ["ケムリの実", "ドキドキノコ"] },
-    { number: 33, name: "けむり玉", category: "その他", icon: "orb", description: "周囲を煙で覆う",
+    { name: "けむり玉", category: "その他", icon: "orb", description: "周囲を煙で覆う",
       ingredients: ["ケムリの実", "ツタの葉"] },
-    { number: 43, name: "ネット", category: "調合素材", icon: "web", description: "落とし穴の調合に使う網",
+    { name: "ネット", category: "調合素材", icon: "web", description: "落とし穴の調合に使う網",
       ingredients: ["ツタの葉", "クモの巣"] },
-    { number: 44, name: "落とし穴", category: "罠", icon: "trap", description: "モンスターを一時的に足止めする",
+    { name: "落とし穴", category: "罠", icon: "trap", description: "モンスターを一時的に足止めする",
       ingredients: ["トラップツール", "ネット"] },
-    { number: 45, name: "シビレ罠", category: "罠", icon: "trap", description: "モンスターの動きを一時的に止める",
+    { name: "シビレ罠", category: "罠", icon: "trap", description: "モンスターの動きを一時的に止める",
       ingredients: ["トラップツール", "雷光虫の蓄電素"] },
   ],
 };

@@ -6,12 +6,13 @@ function createBook(seed) {
   const items = [];
   const recipes = [];
   let nextItem = 1;
+  // 登録順に割り当てるIDをそのままレシピ番号に使い、削除した番号は再利用しない。
   let nextRecipe = 1;
   const item = id => items.find(entry => entry.id === id);
   const named = name => items.find(entry => entry.name === name.trim());
   const recipe = id => recipes.find(entry => entry.id === id);
-  const byNumber = (a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.id - b.id;
-  const methods = id => recipes.filter(r => r.productId === id).sort(byNumber);
+  const recipeNumber = r => String(r.id).padStart(3, "0");
+  const methods = id => recipes.filter(r => r.productId === id);
   const inUse = id => recipes.some(r => r.ingredients.some(i => i.itemId === id));
 
   // 名前は完成品と素材で共通。sources が空配列なら、入手先未登録の素材。
@@ -33,7 +34,7 @@ function createBook(seed) {
     const target = ensureItem(r.name);
     target.product = { category: r.category, description: r.description };
     recipes.push({
-      id: nextRecipe++, productId: target.id, number: r.number, quantity: 1,
+      id: nextRecipe++, productId: target.id, quantity: 1,
       memo: r.memo || "", favorite: false,
       ingredients: r.ingredients.map(name => ({ itemId: named(name).id, quantity: 1 })),
     });
@@ -44,13 +45,14 @@ function createBook(seed) {
   }
 
   function search({ query = "", materialId, category, favorites, sort } = {}) {
-    return recipes.filter(r => {
+    const matches = recipes.filter(r => {
       const product = item(r.productId);
       return product.name.includes(query.trim())
         && (!materialId || r.ingredients.some(i => i.itemId === materialId))
         && (!category || product.product.category === category)
         && (!favorites || r.favorite);
-    }).sort(sort === "new" ? (a, b) => b.id - a.id : byNumber);
+    });
+    return sort === "new" ? matches.reverse() : matches;
   }
 
   function draft(id) {
@@ -60,7 +62,7 @@ function createBook(seed) {
       id, mode: r ? "edit" : "create",
       name: product?.name || "", category: product?.product.category || "",
       description: product?.product.description || "",
-      number: r?.number ?? "", quantity: r?.quantity ?? 1, memo: r?.memo || "",
+      quantity: r?.quantity ?? 1, memo: r?.memo || "",
       ingredients: r ? r.ingredients.map(i => ({
         name: item(i.itemId).name, quantity: i.quantity,
       })) : [{ name: "", quantity: 1 }],
@@ -84,16 +86,10 @@ function createBook(seed) {
     const name = nameError(d.name, d.mode === "rename" && current.productId);
     if (name) errors.name = name;
     if (!categories.includes(d.category)) errors.category = "カテゴリを選んでください。";
-    if (String(d.number).trim() !== "") {
-      if (!integer(d.number, 0)) errors.number = "番号は0以上の整数で入力してください。";
-      else if (recipes.some(r => r.id !== d.id && r.number === Number(d.number))) {
-        errors.number = "この番号は登録済みです。";
-      }
-    }
     const invalidQuantity = "1以上の整数を入力してください。";
     if (!integer(d.quantity)) errors.quantity = invalidQuantity;
     if (!d.ingredients.length) errors.add = "必要素材を1種類以上追加してください。";
-    const seen = new Set();
+    const amounts = new Map();
     d.ingredients.forEach((row, index) => {
       const key = `ingredient-${index}`;
       const value = row.name.trim();
@@ -101,11 +97,20 @@ function createBook(seed) {
       const existing = named(value);
       const identity = existing?.id ?? (value === d.name.trim() && target ? target.id : value);
       if (problem) errors[key] = problem;
-      else if (seen.has(identity)) errors[key] = "同じ素材があります。先の行の個数を変更してください。";
+      else if (amounts.has(identity)) errors[key] = "同じ素材があります。先の行の個数を変更してください。";
       else if (!existing && !row.added) errors[key] = "候補から「この名前で追加」を選んでください。";
-      seen.add(identity);
+      amounts.set(identity, Number(row.quantity));
       if (!integer(row.quantity)) errors[`amount-${index}`] = invalidQuantity;
     });
+    if (target?.product && !Object.keys(errors).length) {
+      // 配合は入力順によらず、素材の種類と必要個数で比較する。
+      const duplicate = methods(target.id).find(r => r.id !== d.id
+        && r.ingredients.length === amounts.size
+        && r.ingredients.every(i => amounts.get(i.itemId) === i.quantity));
+      if (duplicate) {
+        errors["ingredient-0"] = `No. ${recipeNumber(duplicate)} と同じ配合です。素材か個数を変更してください。`;
+      }
+    }
     return errors;
   }
 
@@ -137,8 +142,7 @@ function createBook(seed) {
     if (d.mode === "rename") product.name = d.name.trim();
     const saved = current || { id: nextRecipe++, favorite: false };
     Object.assign(saved, {
-      productId: product.id, number: String(d.number).trim() === "" ? null : Number(d.number),
-      quantity: Number(d.quantity), ingredients, memo: d.memo.trim(),
+      productId: product.id, quantity: Number(d.quantity), ingredients, memo: d.memo.trim(),
     });
     if (!current) recipes.push(saved);
     if (previousId && previousId !== product.id) dropUnusedRole(previousId);
@@ -190,7 +194,7 @@ function createBook(seed) {
   }
 
   return {
-    categories, items, item, named, recipe, methods, inUse, materials, search, draft,
+    categories, items, item, named, recipe, recipeNumber, methods, inUse, materials, search, draft,
     saveRecipe, removeRecipe, toggleFavorite, renameMaterial, saveSource, removeSource, removeMaterial,
   };
 }

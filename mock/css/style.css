@@ -266,12 +266,11 @@ header :focus-visible { outline-color: #f3cc78; outline-offset: -3px; }
 .recipe-rows, .cards { display: grid; gap: 8px; }
 .recipe-row { display: flex; align-items: center; border-radius: 11px; }
 .row { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; border-radius: 10px; }
-.recipe-row .row { min-height: 72px; padding: 9px 2px 9px 9px; gap: 8px; }
+.recipe-row .row { min-height: 58px; padding: 9px 2px 9px 9px; gap: 8px; }
 .row-text { flex: 1; }
 .row-title { gap: 8px; }
 .row-title small { font-size: 13px; font-weight: 600; flex: none; }
 .row-title strong { flex: 1; }
-.summary { display: block; margin-top: 4px; font-size: 13px; color: var(--sub); }
 .recipe-row .item-icon { width: 34px; height: 34px; }
 .star { display: grid; place-items: center; width: 44px; flex: none; margin-inline: 5px; border-radius: 50%; color: #607165; }
 .star .icon { width: 24px; height: 24px; }
@@ -279,7 +278,7 @@ header :focus-visible { outline-color: #f3cc78; outline-offset: -3px; }
 .material-count { margin: 18px 0 11px; font-size: 14px; font-weight: 600; color: var(--sub); }
 .material-rows .row { min-height: 76px; padding: 10px 14px; }
 .material-rows .row + .row, .methods button + button { border-top: 1px solid var(--line); border-radius: 0; }
-.material-rows .summary { margin-top: 1px; font-size: 14px; }
+.material-rows .summary { display: block; margin-top: 1px; font-size: 14px; color: var(--sub); }
 .material-rows .icon { color: var(--sub); }
 .empty { padding: 32px 12px; display: grid; justify-items: center; gap: 16px; font-size: 15px; text-align: center; }
 
@@ -384,6 +383,7 @@ header :focus-visible { outline-color: #f3cc78; outline-offset: -3px; }
 .current-product > div { display: flex; gap: 8px; margin-left: auto; }
 .current-product button { padding-inline: 12px; }
 .quantities { display: grid; grid-template-columns: 1.12fr 1fr; gap: 16px; align-items: end; }
+.recipe-number { display: flex; align-items: center; min-height: 46px; font-size: 14px; color: var(--sub); }
 #description { height: 46px; }
 #memo { height: 68px; }
 #ingredient-rows { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
@@ -526,10 +526,9 @@ dialog h2 .icon { width: 24px; height: 24px; }
   .tabs { margin-bottom: 16px; }
   .count-row { font-size: 15px; min-height: 58px; }
   .recipe-rows { gap: 10px; }
-  .recipe-row .row { padding: 10px 3px 10px 13px; gap: 14px; min-height: 84px; }
+  .recipe-row .row { padding: 10px 3px 10px 13px; gap: 14px; min-height: 68px; }
   .row-title { font-size: 17px; gap: 10px; }
   .recipe-row .item-icon { width: 44px; height: 44px; }
-  .recipe-row .summary { font-size: 14px; margin-top: 8px; }
   .star { margin-inline: 4px 8px; }
   .recipe-row:has([aria-current]), .material-rows .row[aria-current] {
     background: #e9f2e7;

@@ -33,12 +33,11 @@ function createViews(book) {
     const asset = value.icon || defaults[book.categories.indexOf(value.product?.category)] || "herb";
     return `<img class="item-icon" src="assets/${asset}.svg" alt="">`;
   };
-  const number = (r, full = false) => r.number === null ? "番号なし"
-    : (full ? "No. " : "") + String(r.number).padStart(3, "0");
+  const number = (r, full = false) => (full ? "No. " : "") + book.recipeNumber(r);
   const ingredients = r => r.ingredients.map(i => `${esc(book.item(i.itemId).name)} ×${i.quantity}`).join(" ＋ ");
   const badge = category => `<span class="tag cat-${book.categories.indexOf(category)}">${category}</span>`;
   const star = (r, location) => `<button class="star" data-action="star" data-id="${r.id}" id="${location}-star-${r.id}"
-    aria-pressed="${r.favorite}" aria-label="${esc(book.item(r.productId).name)}をお気に入り${r.favorite ? "から外す" : "に追加"}">
+    aria-pressed="${r.favorite}" aria-label="${number(r, true)} ${esc(book.item(r.productId).name)}をお気に入り${r.favorite ? "から外す" : "に追加"}">
     ${icon("star")}</button>`;
   const tag = '<span class="tag">作り方あり</span>';
   const button = (action, label, symbol, css = "outline", attrs = "") =>
@@ -195,10 +194,7 @@ function createViews(book) {
         const value = book.item(row.productId);
         return `<div class="recipe-row panel">
           <button class="row" ${attrs}>${image(value)}
-            <span class="row-text">
-              <span class="row-title"><small>${number(row)}</small><strong>${esc(value.name)}</strong>${badge(value.product.category)}</span>
-              <span class="summary">${ingredients(row)}</span>
-            </span>
+            <span class="row-text row-title"><small>${number(row)}</small><strong>${esc(value.name)}</strong>${badge(value.product.category)}</span>
           </button>${star(row, "list")}
         </div>`;
       }
@@ -354,7 +350,7 @@ function createViews(book) {
     } else if (multiple) {
       notice = `カテゴリや効果・説明を変更すると、${esc(old.name)}のほかの作り方にも反映されます。`;
     }
-    let name = combo("name", "product", d.name);
+    let name = combo("name", "product", d.name, "完成品名を入力または選択");
     if (d.mode === "edit") {
       name = `<div class="current-product">${image(old)}<strong>${esc(old.name)}</strong>
         <div>${button("rename-product", "改名")}${button("replace", "付け替え")}</div></div>`;
@@ -365,13 +361,15 @@ function createViews(book) {
       <div class="field">
         ${d.mode === "edit" ? '<span class="label">完成品名<span class="required">必須</span></span>' : label("name", "完成品名", true)}
         ${name}
+        <p class="hint" id="shared-hint" role="status" ${lock ? "" : "hidden"}>
+          ${d.mode === "create" ? "別の作り方を追加します。カテゴリと効果・説明は共通です。" : "登録済みのカテゴリと効果・説明を使います。"}
+        </p>
         ${current && d.mode !== "edit" ? button("keep-product", "元の完成品に戻す", "back", "plain") : ""}
       </div>
       <div class="field">${label("category", "カテゴリ", true)}${categorySelect(d.category, false, lock)}</div>
       <div class="field">${label("description", "効果・説明")}
         <textarea name="description" id="description" rows="2" ${lock ? "readonly" : ""}>${esc(d.description)}</textarea>
       </div>
-      <p class="hint" id="shared-hint" ${lock ? "" : "hidden"}>登録済みの完成品のカテゴリと効果・説明を使います。</p>
       ${notice ? warning(notice) : ""}`;
   }
 
@@ -392,6 +390,11 @@ function createViews(book) {
       ${d.ingredients.some(i => i.added) ? `<p class="hint">${icon("info")}新規素材はレシピと一緒に保存します。</p>` : ""}`;
   }
 
+  function recipeSubmitLabel(d) {
+    if (d.id) return "変更を保存";
+    return book.named(d.name)?.product ? "別の作り方を追加" : "登録する";
+  }
+
   function recipeForm(d) {
     return shell("recipes", `<div class="page-title"><h1 tabindex="-1">レシピを${d.id ? "編集" : "登録"}</h1></div>
       <form id="recipe" autocomplete="off" novalidate>
@@ -400,7 +403,9 @@ function createViews(book) {
           <section class="panel">
             <h2>${icon("leaf")}この作り方</h2>
             <div class="field quantities">
-              <div>${label("number", "調合リスト番号")}${input("number", d.number === "" ? "" : number(d), 'inputmode="numeric"')}</div>
+              <div><span class="label">レシピ番号</span>
+                <span class="recipe-number">${d.id ? number(d, true) : "登録時に自動採番"}</span>
+              </div>
               <div>${label("quantity", "完成個数", true)}${input("quantity", d.quantity, 'inputmode="numeric" required')}</div>
             </div>
             <div id="ingredient-rows">${ingredientRows(d)}</div>
@@ -408,7 +413,7 @@ function createViews(book) {
           </section>
         </div>
         <div class="form-actions">${button("cancel-form", "キャンセル")}
-          <button class="btn primary" type="submit">${d.id ? "変更を保存" : "登録する"}</button>
+          <button class="btn primary" id="save-recipe" type="submit">${recipeSubmitLabel(d)}</button>
         </div>
       </form>`, true);
   }
@@ -419,7 +424,7 @@ function createViews(book) {
     let title, subtitle, text;
     if (recipe) {
       title = "レシピ";
-      subtitle = number(recipe, true) + (recipe.number === null ? ` ・ ${ingredients(recipe)}` : "");
+      subtitle = number(recipe, true);
       text = "この作り方と自分用メモ、お気に入りが消えます。";
       if (book.methods(target.id).length === 1) {
         text += "最後の作り方なので、完成品のカテゴリと効果・説明も消えます。";
@@ -448,6 +453,8 @@ function createViews(book) {
 
   return {
     login, catalogue, filters, results, recipeDetail, materialDetail, recipeForm,
-    productFields, ingredientRows, confirmation, suggestions,
+    productFields, ingredientRows, confirmation, suggestions, recipeSubmitLabel,
   };
 }
+
+if (typeof module !== "undefined") module.exports = createViews;

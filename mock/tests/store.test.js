@@ -12,19 +12,38 @@ const draft = (book, changes = {}) => ({
 
 test("初期12件、カテゴリ、直接使う素材だけの絞り込み", () => {
   const book = fresh();
-  assert.deepEqual(book.search().map(r => r.number), [1, 2, 4, 5, 9, 19, 23, 27, 33, 43, 44, 45]);
+  assert.deepEqual(book.search().map(r => r.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(book.search().map(r => book.item(r.productId).name), [
+    "回復薬", "回復薬グレート", "解毒薬", "漢方薬", "増強剤", "鬼人薬",
+    "硬化薬", "モドリ玉", "けむり玉", "ネット", "落とし穴", "シビレ罠",
+  ]);
   assert.deepEqual(book.categories.map(category => book.search({ category }).length), [4, 2, 2, 2, 2]);
   assert.equal(book.search({ favorites: true }).length, 0);
   const query = "回復薬";
   assert.equal(book.search({ query }).length, 2);
   const materialId = book.named("薬草").id;
-  assert.deepEqual(book.search({ query, materialId }).map(r => r.number), [1]);
+  assert.deepEqual(book.search({ query, materialId }).map(r => r.id), [1]);
   assert.equal(book.search({ query, materialId, category: "補助" }).length, 0);
   assert.equal(book.materials("回復薬").length, 1);
   assert.equal(book.named("ハチミツ").sources.length, 2);
 });
 
-test("新着順・番号なしの順序、星の絞り込みと解除、再初期化", () => {
+test("番号は登録時にだけ自動で割り当て、編集や削除で振り直さない", () => {
+  const book = fresh();
+  assert.ok(!("number" in book.draft()));
+  assert.ok(book.saveRecipe(draft(book, { quantity: 0 })).errors.quantity);
+  const first = book.saveRecipe(draft(book)).id;
+  assert.equal(first, 13);
+  assert.equal(book.saveRecipe({ ...book.draft(first), memo: "変更" }).id, first);
+  book.removeRecipe(3);
+  book.removeRecipe(first);
+  assert.equal(book.saveRecipe(draft(book)).id, 14);
+  assert.equal(book.item(book.recipe(4).productId).name, "漢方薬");
+  const reloaded = fresh();
+  assert.equal(reloaded.saveRecipe(draft(reloaded)).id, 13);
+});
+
+test("番号順と新着順、星の絞り込みと解除、再初期化", () => {
   const book = fresh();
   const first = book.saveRecipe(draft(book)).id;
   const second = book.saveRecipe(draft(book, { name: "別の完成品" })).id;
@@ -41,12 +60,11 @@ test("新着順・番号なしの順序、星の絞り込みと解除、再初�
   assert.equal(fresh().named("新しい素材"), undefined);
 });
 
-test("空白、長さの境界、重複番号、素材の選択漏れと重複では登録を確定しない", () => {
+test("空白、長さの境界、素材の選択漏れと重複では登録を確定しない", () => {
   const book = fresh();
   const row = { name: "薬草", quantity: 1 };
   for (const [values, key] of [
     [{ name: "　 " }, "name"], [{ name: "薬".repeat(101) }, "name"],
-    [{ number: "002" }, "number"], [{ number: 2 }, "number"],
     [{ category: "" }, "category"], [{ ingredients: [] }, "add"],
     [{ ingredients: [{ ...row, name: "  " }] }, "ingredient-0"],
     [{ ingredients: [{ ...row, name: "未選択の新規素材" }] }, "ingredient-0"],
@@ -73,9 +91,39 @@ test("編集途中の取り消しと入力不備は保存済みの内容に影�
   edit.ingredients.pop();
   edit.description = "別の説明";
   assert.equal(book.draft(2).ingredients.length, 2);
-  assert.ok(book.saveRecipe({ ...edit, number: 1 }).errors.number);
+  assert.ok(book.saveRecipe({ ...edit, quantity: 0 }).errors.quantity);
   assert.notEqual(book.draft(2).description, edit.description);
   assert.equal(book.draft(2).ingredients.length, 2);
+});
+
+test("同じ完成品と配合なら、入力順やメモ、完成個数が違っても登録できない", () => {
+  const book = fresh();
+  const same = draft(book, {
+    name: " 回復薬グレート　", quantity: 2, memo: "メモを変更",
+    ingredients: [{ name: "ハチミツ", quantity: "01" }, { name: " 回復薬", quantity: 1 }],
+  });
+  assert.match(book.saveRecipe(same).errors["ingredient-0"], /002/);
+  assert.equal(book.search().length, 12);
+  assert.equal(book.saveRecipe({ ...same, name: "別の完成品" }).id, 13);
+  const different = { ...same, ingredients: [{ name: "回復薬", quantity: 1 }] };
+  assert.equal(book.saveRecipe(different).id, 14);
+  assert.equal(book.methods(book.named(same.name).id).length, 2);
+});
+
+test("編集や付け替えでも既存の配合を重複させず、対象自身の更新は許可する", () => {
+  const book = fresh();
+  const original = book.draft(1);
+  const id = book.saveRecipe(draft(book, {
+    name: original.name, ingredients: [{ name: "薬草", quantity: 2 }],
+  })).id;
+  assert.equal(book.saveRecipe({ ...book.draft(id), memo: "変更" }).id, id);
+  const change = { ...book.draft(id), description: "変更しない", ingredients: original.ingredients };
+  assert.match(book.saveRecipe(change).errors["ingredient-0"], /001/);
+  assert.equal(book.draft(id).ingredients[0].quantity, 2);
+  assert.equal(book.draft(1).description, original.description);
+  const replace = { ...book.draft(3), mode: "replace", name: original.name, ingredients: original.ingredients };
+  assert.match(book.saveRecipe(replace).errors["ingredient-0"], /001/);
+  assert.equal(book.draft(3).name, "解毒薬");
 });
 
 test("作り方の追加・改名・共有範囲・完成品の付け替え", () => {

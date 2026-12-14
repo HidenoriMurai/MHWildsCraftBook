@@ -375,6 +375,7 @@
       get("description").value = draft.description;
       get("description").readOnly = !!existing;
       get("shared-hint").hidden = !existing;
+      get("save-recipe").textContent = view.recipeSubmitLabel(draft);
     }
   }
 
@@ -389,7 +390,7 @@
     } else if (type === "product") {
       syncProduct(name);
       get("product-fields").innerHTML = view.productFields(draft);
-      (get("category").disabled ? get("number") : get("category")).focus();
+      (get("category").disabled ? get("quantity") : get("category")).focus();
     } else {
       const index = Number(input.id.split("-")[1]);
       Object.assign(draft.ingredients[index], { name, added: !choice });
