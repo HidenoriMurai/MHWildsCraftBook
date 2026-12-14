@@ -10,6 +10,7 @@ from typing import NamedTuple, Optional
 
 
 UNCERTAIN = "Git の対象を確認できません。対象リポジトリで操作を分けて実行してください。"
+EXPANSION = "展開後の Git 操作やオプションを確認できません。操作と対象を明示してください。"
 TARGET_ENV = {
     "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_NAMESPACE",
     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG_PARAMETERS",
@@ -17,6 +18,15 @@ TARGET_ENV = {
     "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
 }
 CONFIG_ENV = {"GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_GLOBAL"}
+COLOR_MODES = {"auto", "always", "never", "true", "false", "yes", "no", "on", "off", "1", "0"}
+# Only plain HTTPS hosts and optional paths. No userinfo, wildcards or URL parameters.
+HTTPS_SCOPE = re.compile(
+    r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+    r"(?:/[a-z0-9_-][a-z0-9._-]*)*/?"
+)
+CODEX_HELPER = re.compile(
+    r"!(?:env|exec) (?:/(?!\.{1,2}/)[A-Za-z0-9_.-]+)*/codex git-credential(?:-helper)?"
+)
 # Only unquoted digits adjacent to < or > at a word boundary name a descriptor.
 REDIRECT = re.compile(r"[0-9]*(?:<<<|<<-?|<>|<&|>>|>&|>\||[<>])|&>>?")
 SHELLS = {"bash", "sh", "zsh", "dash", "ash", "ksh", "ksh93", "mksh"}
@@ -184,6 +194,19 @@ class Unresolved(str):
     """An expansion with unknown value, distinguishable from a literal dollar sign."""
 
 
+class QuotedExpansion(Unresolved):
+    """Unknown contents, but the shell passes exactly one argument."""
+
+
+def unresolved_word(raw, word):
+    # A constant prefix and a double-quoted value form one word, e.g. -m"$msg".
+    # "$@" and array expansions can still supply multiple arguments.
+    if (re.fullmatch(r'''[^"'$`\\]*"(?:[^"\\]|\\.)*"''', raw, re.S)
+            and not re.search(r"\$@|\$\{[^}]*@", raw)):
+        return QuotedExpansion(word)
+    return Unresolved(word)
+
+
 class Function(NamedTuple):
     name: str
     body: list
@@ -280,10 +303,10 @@ class Segment(NamedTuple):
         expanded = []
         for index, raw in enumerate(self.words):
             if isinstance(raw, SubstitutedWord):
-                expanded.append(captured.get(index, Unresolved(raw)))
+                expanded.append(captured.get(index, unresolved_word(raw, raw)))
                 continue
             word, = shlex.split(raw, comments=False)
-            if ("$" not in word or raw == f"'{word}'"
+            if ("$" not in word or re.fullmatch(r"[^\"'$`\\]*'[^']*'", raw)
                     or (word.count("$") == 1 and raw.startswith(("\\$", '"\\$')))):
                 expanded.append(word)
                 continue
@@ -291,7 +314,7 @@ class Segment(NamedTuple):
             quoted = raw == f'"{word}"'
             if (not match or not (quoted or raw == word)
                     or positional is None or positional is UNKNOWN_ARGS):
-                expanded.append(Unresolved(word))
+                expanded.append(unresolved_word(raw, word))
                 continue
             key = match[1] or match[2]
             if key in ("@", "*"):
@@ -301,7 +324,8 @@ class Segment(NamedTuple):
                 values = positional[index:index + 1] or ([""] if quoted else [])
             # Do not guess field splitting, globbing or a nonstandard IFS.
             if ((key == "*" and quoted and len(values) > 1)
-                    or (not quoted and any(re.search(r"[\s*?\[]", v) for v in values))):
+                    or (not quoted and any(isinstance(v, Unresolved) or re.search(r"[\s*?\[]", v)
+                                           for v in values))):
                 expanded.append(Unresolved(word))
             else:
                 expanded.extend(v for v in values if quoted or v)
@@ -1628,18 +1652,101 @@ def git_args(words, cwd, override):
     i = 1
     while i < len(words) and words[i].startswith("-"):
         flag = words[i]
+        if isinstance(flag, Unresolved):
+            break  # Retain an unknown global option for the caller to reject.
         i += 1
-        if flag.startswith("-C"):
-            path = flag[2:] or words[i]
-            if flag == "-C":
-                i += 1
-            cwd = cwd / path
-        elif flag in ("--git-dir", "--work-tree", "--namespace", "-c", "--config-env"):
-            override = True
+        if flag in ("-C", "--git-dir", "--work-tree", "--namespace", "-c", "--config-env"):
+            value = words[i]
+            if isinstance(value, Unresolved) and not isinstance(value, QuotedExpansion):
+                break  # Field splitting can change the subcommand.
             i += 1
+            if flag == "-C" and not isinstance(value, Unresolved):
+                cwd = cwd / value
+            else:
+                override = True
+        elif flag.startswith("-C"):
+            cwd = cwd / flag[2:]
         elif flag not in ("--no-pager", "--no-optional-locks", "-P", "-p", "--paginate"):
             override = True
     return words[i:], cwd, override
+
+
+def unresolved_git_options(command, args):
+    """Allow unknown data only where its position and argument count are fixed."""
+    if not any(isinstance(arg, Unresolved) for arg in args):
+        return False
+    commit_data = ("--message", "--file", "--author", "--date", "--trailer")
+    # After an unfamiliar option, even -- or -m might be its operand. Only
+    # trust a new data boundary after a known switch or a complete argument.
+    boundary = True
+    it = iter(args)
+    for arg in it:
+        if boundary and arg == "--":
+            # Push still takes destinations after --. Path checks run as usual.
+            return command == "push" and any(isinstance(a, Unresolved) for a in it)
+        takes_data = ((command == "commit" and (arg in commit_data or re.fullmatch(r"-[sqvn]*[mF]", arg)))
+                      or (command == "push" and arg in ("-o", "--push-option")))
+        if boundary and takes_data:
+            value = next(it, None)
+            if isinstance(value, Unresolved) and not isinstance(value, QuotedExpansion):
+                return True
+            continue
+        attached = command == "commit" and (arg.partition("=")[0] in commit_data
+                                             or re.match(r"-[sqvn]*[mF].", arg, re.S))
+        if isinstance(arg, Unresolved) and not (attached and isinstance(arg, QuotedExpansion)):
+            return True
+        boundary = (attached or not arg.startswith("-") or "=" in arg or re.fullmatch(r"-[Ssqvnu]+", arg)
+                    or arg in ("--amend", "--signoff", "--no-verify", "--allow-empty", "--staged",
+                               "--dry-run", "--set-upstream", "--tags", "--list"))
+    return False
+
+
+def valid_commit_transport_setting(section, option, value):
+    """Recognize a narrow subset of inherited settings, never execute a helper."""
+    scope, _, name = option.rpartition(".")
+    if not HTTPS_SCOPE.fullmatch(scope):
+        return False
+    if section == "credential":
+        if name == "helper":
+            # An empty entry clears previous helpers before Codex supplies its own.
+            return value == "" or bool(CODEX_HELPER.fullmatch(value))
+        return name == "usehttppath" and value == "true"
+    if section == "http":
+        if name == "proactiveauth":
+            return value in ("basic", "auto", "none")
+        return name == "followredirects" and value == "false"
+    return False
+
+
+def inherited_config_error(command):
+    """Check every active pair before read_git drops the command-scope settings."""
+    count = os.environ.get("GIT_CONFIG_COUNT", "")
+    if count in ("", "0"):
+        return
+    # Bound decimal conversion. Each pair requires two environment variables.
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", count) or int(count) > len(os.environ) // 2:
+        return "Git の追加設定の件数（GIT_CONFIG_COUNT）が不正です。"
+    for i in range(int(count)):
+        # Even the key can contain credentials. Only report the variable's index.
+        location = f"Git の追加設定（GIT_CONFIG_KEY_{i}）"
+        key = os.environ.get(f"GIT_CONFIG_KEY_{i}")
+        value = os.environ.get(f"GIT_CONFIG_VALUE_{i}")
+        if not key or not key.isascii():
+            return location + "のキーが未指定または不正です。"
+        if value is None:
+            return location + f"に対応する GIT_CONFIG_VALUE_{i} がありません。"
+        key = key.lower()
+        section, _, option = key.partition(".")
+        if key == "color.ui":
+            if value.lower() not in COLOR_MODES:
+                return location + "の表示色の指定が不正です。"
+        elif section in ("credential", "http"):
+            if command != "commit":
+                return location + f"に認証・HTTP 設定があるため、{command} を停止しました。"
+            if not valid_commit_transport_setting(section, option, value):
+                return location + "の認証・HTTP 設定の種類、適用範囲または値を確認できません。"
+        else:
+            return location + f"は未対応です。{command} の対象や送信先への影響を判定できません。"
 
 
 def inspect_event(event, guard):
@@ -1653,13 +1760,23 @@ def inspect_event(event, guard):
         if words[0] != "git":
             continue
         args, directory, override = git_args(words, cwd, override)
-        if not args or args[0] not in guard.COMMANDS:
+        if not args:
             continue
-        if args[0] in ("commit", "push", "checkout") and (
-                index or override or TARGET_ENV.intersection(os.environ)
-                or os.environ.get("GIT_CONFIG_COUNT", "") not in ("", "0")):
-            # Never inspect a different index, repository or push configuration.
-            return UNCERTAIN
+        if isinstance(args[0], Unresolved):
+            return EXPANSION
+        if args[0] not in guard.COMMANDS:
+            continue
+        if unresolved_git_options(args[0], args[1:]):
+            return EXPANSION
+        if args[0] in ("commit", "push", "checkout"):
+            if index or override:
+                return UNCERTAIN
+            overrides = TARGET_ENV.intersection(os.environ)
+            if overrides:
+                return f"環境変数 {min(overrides)} により Git の検査対象や設定が変わる可能性があります。"
+            reason = inherited_config_error(args[0])
+            if reason:
+                return reason
         root = Path(os.fsdecode(read_git(directory, "rev-parse", "--show-toplevel").rstrip(b"\n")))
         if (root / ".codex/hooks/codex-agent-template").resolve() != Path(__file__).resolve().parent:
             return UNCERTAIN

@@ -49,13 +49,18 @@ def push(args, root, git):
 
     positional = []
     flags = True
+    tags = False
     it = iter(args)
     for arg in it:
         if flags and arg == "--":
             flags = False
-        elif flags and "=" not in arg and (arg == "-o" or long_flag(
+        elif flags and arg == "--tags":
+            tags = True
+        elif flags and arg.startswith("--no-") and "--no-tags".startswith(arg):
+            tags = False
+        elif flags and "=" not in arg and (re.fullmatch(r"-[^-o]*o", arg) or long_flag(
                 [arg], "--push-option", "--receive-pack", "--exec", "--recurse-submodules")):
-            next(it, None)
+            next(it, None)  # An option value such as -o --tags is not a flag.
         elif not flags or not arg.startswith("-"):
             positional.append(arg)
 
@@ -65,6 +70,9 @@ def push(args, root, git):
         # A configured refspec or upstream can redirect a seemingly plain push.
         if git(root, "config", "--get-regexp", r"^remote\..*\.(push|mirror)$", missing_ok=True):
             return UNSURE
+        if tags:
+            # --tags supplies its own refs. --follow-tags still needs a branch.
+            return
         mode = git(root, "config", "--get", "push.default", missing_ok=True).strip()
         if mode not in (b"", b"simple", b"current", b"nothing"):
             return UNSURE
