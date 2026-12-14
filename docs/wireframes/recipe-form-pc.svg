@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="900" viewBox="0 0 1280 900" role="img" aria-labelledby="title desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif">
+  <title id="title">レシピ編集（PC）</title>
+  <desc id="desc">共有する完成品情報とこの作り方の情報を分け、説明を変更すると他の作り方にも反映されることを示す。</desc>
+  <rect x="0" y="0" width="1280" height="900" fill="#F8F5EB"/>
+  <g aria-label="共通ヘッダー">
+    <rect x="0" y="0" width="1280" height="72" fill="#1C513D"/>
+    <g transform="translate(65 37) scale(0.95)">
+      <path d="M0 15Q-9 9-19 11V-6Q-8-7 0 1 8-7 19-6V11Q9 9 0 15ZM0 1V15M-15 6Q-9 6-5 9M15 6Q9 6 5 9" fill="none" stroke="#FFFDF7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M0-2Q-9-10 0-19Q9-10 0-2M-4-5Q-14-5-14-14Q-6-13-4-5M4-5Q14-5 14-14Q6-13 4-5" fill="#F3CC78"/>
+    </g>
+    <text x="98" y="43" font-size="24" font-weight="700" fill="#FFFDF7" font-family="Georgia, 'Times New Roman', serif">MHWildsCraftBook</text>
+    <rect x="418" y="0" width="140" height="72" fill="#154633"/>
+    <rect x="418" y="68" width="140" height="4" fill="#F3CC78"/>
+    <g transform="translate(443.5 25.5) scale(0.875)">
+      <path d="M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Z M12 6v15" fill="none" stroke="#F3CC78" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="476" y="42" font-size="16" font-weight="700" fill="#FFFDF7">レシピ</text>
+    <g transform="translate(589.5 25.5) scale(0.875)">
+      <path d="M20 3C14 7 8 3 4 11c-3 9 7 12 13 7 4-3 4-9 3-15ZM3 22 15 10M9 16h5" fill="none" stroke="#FFFDF7" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="622" y="42" font-size="16" fill="#FFFDF7">素材</text>
+    <g transform="translate(1119.5 26.5) scale(0.7917)">
+      <path d="M10 4H4v16h6M10 12h12m-5-5 5 5-5 5" fill="none" stroke="#FFFDF7" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="1232" y="41" font-size="15" font-weight="500" fill="#FFFDF7" text-anchor="end">ログアウト</text>
+  </g>
+  <text x="48" y="132" font-size="30" font-weight="700" fill="#20352C" font-family="'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif">レシピを編集</text>
+  <g aria-label="ほかの作り方と共有する項目">
+    <rect x="48" y="166" width="558" height="548" rx="14" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(76 197) scale(0.8333)">
+      <path d="M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Z M12 6v15" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="106" y="213" font-size="20" font-weight="700" fill="#1C513D">完成品</text>
+    <rect x="175" y="192" width="76" height="28" rx="14" fill="#E8F0E5"/>
+    <text x="213" y="211" font-size="13" font-weight="600" fill="#1C513D" text-anchor="middle">共有項目</text>
+    <text x="76" y="260" font-size="14" font-weight="600" fill="#20352C">完成品名</text>
+    <text x="141" y="260" font-size="12" font-weight="600" fill="#9F3528">必須</text>
+    <rect x="76" y="278" width="502" height="65" rx="9" fill="#F3F2E9"/>
+    <g transform="translate(110 310) scale(0.875)">
+      <circle cx="0" cy="0" r="24" fill="#E0F0DE"/>
+      <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#236142" stroke-width="1.4"/>
+      <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#236142" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-10 3Q-6 0 0 2T10 2Q12 13 2 13H-2Q-12 13-10 3Z" fill="#236142"/>
+      <path d="M-7 -9L7 -9" fill="none" stroke="#236142" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-6 -5L6 -5" fill="none" stroke="#236142" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-3 7L3 7" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M0 4L0 10" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="146" y="317" font-size="17" font-weight="700" fill="#20352C">回復薬グレート</text>
+    <rect x="360" y="288" width="87" height="44" rx="9" fill="#FFFDF7" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(377 301.5) scale(0.7083)">
+      <path d="M4 15 16.5 2.5l5 5L9 20l-6 1ZM14 5l5 5" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="416" y="315" font-size="14" font-weight="600" fill="#1C513D" text-anchor="middle">改名</text>
+    <rect x="458" y="288" width="108" height="44" rx="9" fill="#FFFDF7" stroke="#ABB8A9" stroke-width="1"/>
+    <text x="512" y="315" font-size="14" font-weight="600" fill="#1C513D" text-anchor="middle">付け替え</text>
+    <text x="76" y="388" font-size="14" font-weight="600" fill="#20352C">カテゴリ</text>
+    <text x="141" y="388" font-size="12" font-weight="600" fill="#9F3528">必須</text>
+    <rect x="76" y="403" width="502" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(546 417) scale(0.75)">
+      <path d="M5 9l7 7 7-7" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="90" y="432" font-size="16" fill="#20352C">回復</text>
+    <text x="76" y="495" font-size="14" font-weight="600" fill="#20352C">効果・説明</text>
+    <rect x="76" y="511" width="502" height="86" rx="8" fill="#FFFFFF" stroke="#1C513D" stroke-width="2"/>
+    <text x="92" y="544" font-size="16" fill="#20352C">体力を大きく回復する</text>
+    <rect x="76" y="618" width="502" height="74" rx="10" fill="#FFF3D6"/>
+    <g transform="translate(91 633) scale(0.8333)">
+      <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7.5v.2" fill="none" stroke="#8B5D06" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="122" y="648" font-size="15" font-weight="600" fill="#8B5D06">効果・説明を変更すると、回復薬グレートの</text>
+    <text x="122" y="672" font-size="15" font-weight="600" fill="#8B5D06">ほかの作り方にも反映されます。</text>
+  </g>
+  <g aria-label="この作り方だけの項目">
+    <rect x="630" y="166" width="602" height="548" rx="14" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(658 197) scale(0.8333)">
+      <path d="M5 3h14v12l-6 6H5ZM13 21v-6h6M9 8h6m-6 4h4" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="688" y="213" font-size="20" font-weight="700" fill="#1C513D">この作り方</text>
+    <text x="658" y="260" font-size="14" font-weight="600" fill="#20352C">調合リスト番号</text>
+    <rect x="658" y="278" width="267" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <text x="672" y="307" font-size="16" fill="#20352C">002</text>
+    <text x="943" y="260" font-size="14" font-weight="600" fill="#20352C">完成個数</text>
+    <text x="1008" y="260" font-size="12" font-weight="600" fill="#9F3528">必須</text>
+    <rect x="943" y="278" width="261" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <text x="957" y="307" font-size="16" fill="#20352C">1</text>
+    <path d="M658 353L1204 353" fill="none" stroke="#D6DBCE" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="658" y="389" font-size="17" font-weight="700" fill="#1C513D">必要素材</text>
+    <text x="658" y="422" font-size="14" font-weight="600" fill="#20352C">素材名</text>
+    <text x="709" y="422" font-size="12" font-weight="600" fill="#9F3528">必須</text>
+    <text x="1074" y="422" font-size="14" font-weight="600" fill="#20352C">個数</text>
+    <text x="1111" y="422" font-size="12" font-weight="600" fill="#9F3528">必須</text>
+    <rect x="658" y="436" width="402" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(1028 450) scale(0.75)">
+      <path d="M5 9l7 7 7-7" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="672" y="465" font-size="16" fill="#20352C">回復薬</text>
+    <rect x="1074" y="436" width="78" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <text x="1088" y="465" font-size="16" fill="#20352C">1</text>
+    <g transform="translate(1176.5 449.5) scale(0.7917)">
+      <path d="M5 5l14 14M5 19 19 5" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <rect x="658" y="496" width="402" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(1028 510) scale(0.75)">
+      <path d="M5 9l7 7 7-7" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="672" y="525" font-size="16" fill="#20352C">ハチミツ</text>
+    <rect x="1074" y="496" width="78" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <text x="1088" y="525" font-size="16" fill="#20352C">1</text>
+    <g transform="translate(1176.5 509.5) scale(0.7917)">
+      <path d="M5 5l14 14M5 19 19 5" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <rect x="658" y="558" width="546" height="46" rx="9" fill="#FFFDF7" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(880.5 572) scale(0.75)">
+      <path d="M12 4v16M4 12h16" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="944" y="586" font-size="15" font-weight="600" fill="#1C513D" text-anchor="middle">素材を追加</text>
+    <text x="658" y="639" font-size="14" font-weight="600" fill="#20352C">自分用メモ</text>
+    <rect x="658" y="652" width="546" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <text x="672" y="681" font-size="16" fill="#20352C">クエスト前に準備する</text>
+  </g>
+  <path d="M48 755L1232 755" fill="none" stroke="#D6DBCE" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="846" y="786" width="166" height="50" rx="9" fill="#FFFDF7" stroke="#ABB8A9" stroke-width="1"/>
+  <text x="929" y="817" font-size="16" font-weight="600" fill="#1C513D" text-anchor="middle">キャンセル</text>
+  <rect x="1028" y="786" width="204" height="50" rx="9" fill="#1C513D" stroke="#1C513D" stroke-width="1"/>
+  <g transform="translate(1076.5 801.5) scale(0.7917)">
+    <path d="M3 12l6 6L21 5" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <text x="1143.5" y="817" font-size="16" font-weight="600" fill="#FFFFFF" text-anchor="middle">変更を保存</text>
+</svg>

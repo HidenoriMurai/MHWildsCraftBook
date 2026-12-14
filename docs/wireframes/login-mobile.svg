@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="title desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif">
+  <title id="title">ログイン（スマートフォン）</title>
+  <desc id="desc">本人用のIDとパスワードを入力する画面。認証に失敗したときの案内をログインボタンの直前に示す。</desc>
+  <rect x="0" y="0" width="390" height="844" fill="#F8F5EB"/>
+  <g aria-label="調合図鑑の表紙">
+    <g transform="translate(0 569) scale(0.609375)">
+      <circle cx="432" cy="126" r="83" fill="#F2D18D"/>
+      <circle cx="432" cy="126" r="93" fill="none" stroke="#E8CB8B" stroke-width="1.2"/>
+      <path d="M0 177 42 155 94 172 138 152 207 167 275 120 300 126 348 85 409 155 462 132 535 162 601 103 640 130V450H0Z" fill="#D2DBBF"/>
+      <path d="M0 156 40 113 89 134 164 66 212 126 229 120 275 159 316 191 353 174 432 212 541 154 605 172 640 155V451H0Z" fill="#A4C0A2"/>
+      <path d="M98 126 164 66 211 126 180 109 166 118 155 101 138 122 136 112Z" fill="#F8F5EB"/>
+      <path d="M280 178 348 85 409 155 365 126 358 138 342 117 331 140 325 128Z" fill="#E3E7D8"/>
+      <path d="M0 221 73 187 114 198 203 163 287 209 340 231 417 215 550 162 640 200V450H0Z" fill="#7FA28C"/>
+      <path d="M0 193 Q140 218 235 267 T535 301 L640 224V450H0Z" fill="#54856E"/>
+      <path d="M0 345Q148 301 300 278T640 174V450H0Z" fill="#386C56"/>
+      <g transform="translate(25 298) scale(1.55)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(83 304) scale(0.89)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(133 333) scale(1.28)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(170 350) scale(0.79)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(251 378) scale(0.58)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(410 333) scale(0.85)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(467 327) scale(1.39)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(530 307) scale(1.05)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(583 272) scale(1.43)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <g transform="translate(615 286)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#386C56"/>
+      </g>
+      <path d="M0 239 Q117 288 206 336 T387 333 Q500 291 640 238V452H0Z" fill="#1C513D"/>
+      <g transform="translate(49 295) scale(1.58)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#1C513D"/>
+      </g>
+      <g transform="translate(109 324) scale(0.83)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#1C513D"/>
+      </g>
+      <g transform="translate(199 371) scale(1.01)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#1C513D"/>
+      </g>
+      <g transform="translate(381 361) scale(0.53)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#1C513D"/>
+      </g>
+      <g transform="translate(515 315) scale(1.17)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#1C513D"/>
+      </g>
+      <g transform="translate(592 301) scale(1.62)">
+        <path d="M0-100-17-57-9-61-24-34-14-38-30-8-3-12-3 0H3V-12L30-8 14-38 24-34 9-61 17-57Z" fill="#1C513D"/>
+      </g>
+      <g transform="translate(15 440) rotate(-30) scale(1.38)">
+        <path d="M0 0Q33-7 58-45" fill="none" stroke="#4E7A5F" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M8-2Q4-15 13-26Q19-10 8-2M12-4Q27-12 36 0Q21 5 12-4M25-12Q18-28 28-40Q34-22 25-12M29-16Q43-27 55-15Q42-10 29-16M42-25Q36-40 47-51Q51-39 42-25M47-31Q60-43 71-32Q57-26 47-31M53-38Q56-55 73-59Q69-44 53-38" fill="#4E7A5F"/>
+      </g>
+      <g transform="translate(5 443) rotate(16) scale(1.29)">
+        <path d="M0 0Q33-7 58-45" fill="none" stroke="#87A481" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M8-2Q4-15 13-26Q19-10 8-2M12-4Q27-12 36 0Q21 5 12-4M25-12Q18-28 28-40Q34-22 25-12M29-16Q43-27 55-15Q42-10 29-16M42-25Q36-40 47-51Q51-39 42-25M47-31Q60-43 71-32Q57-26 47-31M53-38Q56-55 73-59Q69-44 53-38" fill="#87A481"/>
+      </g>
+      <g transform="translate(566 453) rotate(-53) scale(1.35)">
+        <path d="M0 0Q33-7 58-45" fill="none" stroke="#4E7A5F" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M8-2Q4-15 13-26Q19-10 8-2M12-4Q27-12 36 0Q21 5 12-4M25-12Q18-28 28-40Q34-22 25-12M29-16Q43-27 55-15Q42-10 29-16M42-25Q36-40 47-51Q51-39 42-25M47-31Q60-43 71-32Q57-26 47-31M53-38Q56-55 73-59Q69-44 53-38" fill="#4E7A5F"/>
+      </g>
+      <g transform="translate(514 448) rotate(8) scale(1.42)">
+        <path d="M0 0Q33-7 58-45" fill="none" stroke="#87A481" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M8-2Q4-15 13-26Q19-10 8-2M12-4Q27-12 36 0Q21 5 12-4M25-12Q18-28 28-40Q34-22 25-12M29-16Q43-27 55-15Q42-10 29-16M42-25Q36-40 47-51Q51-39 42-25M47-31Q60-43 71-32Q57-26 47-31M53-38Q56-55 73-59Q69-44 53-38" fill="#87A481"/>
+      </g>
+      <path d="M247 72q8-5 17 4 6-12 17-10M294 36q8-3 14 3 6-9 14-7" fill="none" stroke="#788C72" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(195 91) scale(1.75)">
+      <path d="M0 15Q-9 9-19 11V-6Q-8-7 0 1 8-7 19-6V11Q9 9 0 15ZM0 1V15M-15 6Q-9 6-5 9M15 6Q9 6 5 9" fill="none" stroke="#1C513D" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M0-2Q-9-10 0-19Q9-10 0-2M-4-5Q-14-5-14-14Q-6-13-4-5M4-5Q14-5 14-14Q6-13 4-5" fill="#8B5D06"/>
+    </g>
+    <text x="195" y="166" font-size="31" font-weight="700" fill="#1C513D" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif">MHWildsCraftBook</text>
+    <text x="195" y="203" font-size="19" font-weight="700" fill="#1C513D" text-anchor="middle" font-family="'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif">調合図鑑</text>
+    <path d="M138 195L86 195" fill="none" stroke="#B99254" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M86 191l4 4-4 4-4-4Z" fill="#B99254"/>
+    <path d="M252 195L304 195" fill="none" stroke="#B99254" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M304 191l4 4-4 4-4-4Z" fill="#B99254"/>
+  </g>
+  <g aria-label="本人用ログイン">
+    <rect x="16" y="259" width="358" height="436" rx="16" fill="#14261A" opacity="0.06"/>
+    <rect x="16" y="253" width="358" height="436" rx="16" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <text x="40" y="308" font-size="22" font-weight="700" fill="#20352C" font-family="'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif">ログイン</text>
+    <text x="40" y="355" font-size="15" font-weight="600" fill="#20352C">ログインID</text>
+    <rect x="40" y="369" width="310" height="50" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(53 384) scale(0.8333)">
+      <path d="M4 21v-2a8 6 0 0 1 16 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="40" y="465" font-size="15" font-weight="600" fill="#20352C">パスワード</text>
+    <rect x="40" y="479" width="310" height="50" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
+    <g transform="translate(53 494) scale(0.8333)">
+      <path d="M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(318 495) scale(0.75)">
+      <path d="M2 12Q12-3 22 12 12 27 2 12ZM15.2 12a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <rect x="40" y="548" width="310" height="51" rx="8" fill="#FCEEE8"/>
+    <g transform="translate(49 564) scale(0.75)">
+      <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7.5v.2" fill="none" stroke="#9F3528" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="76" y="569" font-size="14" font-weight="600" fill="#9F3528">ログインできませんでした。</text>
+    <text x="76" y="589" font-size="14" font-weight="500" fill="#9F3528">IDとパスワードをご確認ください。</text>
+    <rect x="40" y="611" width="310" height="50" rx="9" fill="#1C513D" stroke="#1C513D" stroke-width="1"/>
+    <text x="195" y="642" font-size="16" font-weight="600" fill="#FFFFFF" text-anchor="middle">ログイン</text>
+  </g>
+</svg>
