@@ -5,7 +5,9 @@ import re
 import runpy
 import subprocess
 import sys
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +50,42 @@ class ConfigurationTests(unittest.TestCase):
 
 
 class HookTests(unittest.TestCase):
+    def test_push_with_codex_settings(self):
+        inspect_event = runpy.run_path(str(HOOKS / "runner.py"))["inspect_event"]
+        guard = SimpleNamespace(**runpy.run_path(str(HOOKS / "git_guard.py")))
+        scope = "https://example.invalid/team/project"
+        settings = (
+            (f"credential.{scope}.helper", ""),
+            (f"credential.{scope}.helper", "!env /mock/bin/codex git-credential"),
+            (f"credential.{scope}.useHttpPath", "true"),
+            (f"http.{scope}.proactiveAuth", "basic"),
+            (f"http.{scope}.followRedirects", "false"),
+        )
+
+        # Inspect simulated events only. No push or credential helper is executed.
+        def decision(args, pairs=settings, codex="/mock/bin/codex"):
+            env = {"GIT_CONFIG_COUNT": str(len(pairs))}
+            for i, (key, value) in enumerate(pairs):
+                env[f"GIT_CONFIG_KEY_{i}"] = key
+                env[f"GIT_CONFIG_VALUE_{i}"] = value
+            event = {
+                "hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(ROOT),
+                "tool_input": {"command": f"git push origin {args}"},
+            }
+            with patch.dict("os.environ", env), patch("shutil.which", return_value=codex):
+                return inspect_event(event, guard)
+
+        target = "HEAD:refs/heads/feature/7-example"
+        self.assertIsNone(decision(target))
+        self.assertEqual(decision("HEAD:refs/heads/main"), guard.MAIN)
+        self.assertEqual(decision("--force " + target), guard.FORCE)
+        self.assertTrue(decision(target, settings[:-1]))
+        self.assertTrue(decision(target, settings + (settings[-1],)))
+        mismatch = decision(target, codex="/other/bin/codex")
+        self.assertIn("GIT_CONFIG_KEY_1", mismatch)
+        self.assertNotIn(scope, mismatch)
+        self.assertNotIn("/mock/bin/codex", mismatch)
+
     def test_git_guard(self):
         # Only runner.py receives the command text. No shell executes it.
         cases = (("git branch --list", False), ("git switch --discard-changes sample", True))

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from typing import NamedTuple, Optional
@@ -25,8 +26,9 @@ HTTPS_SCOPE = re.compile(
     r"(?:/[a-z0-9_-][a-z0-9._-]*)*/?"
 )
 CODEX_HELPER = re.compile(
-    r"!(?:env|exec) (?:/(?!\.{1,2}/)[A-Za-z0-9_.-]+)*/codex git-credential(?:-helper)?"
+    r"!(?:env|exec) (?P<path>(?:/(?!\.{1,2}/)[A-Za-z0-9_.-]+)*/codex) git-credential(?:-helper)?"
 )
+PUSH_TRANSPORT_SETTINGS = {"helper-reset", "helper", "usehttppath", "proactiveauth", "followredirects"}
 # Only unquoted digits adjacent to < or > at a word boundary name a descriptor.
 REDIRECT = re.compile(r"[0-9]*(?:<<<|<<-?|<>|<&|>>|>&|>\||[<>])|&>>?")
 SHELLS = {"bash", "sh", "zsh", "dash", "ash", "ksh", "ksh93", "mksh"}
@@ -1701,15 +1703,25 @@ def unresolved_git_options(command, args):
     return False
 
 
-def valid_commit_transport_setting(section, option, value):
+def valid_transport_setting(command, section, scope, name, value):
     """Recognize a narrow subset of inherited settings, never execute a helper."""
-    scope, _, name = option.rpartition(".")
-    if not HTTPS_SCOPE.fullmatch(scope):
+    if not HTTPS_SCOPE.fullmatch(scope.lower()):
         return False
     if section == "credential":
         if name == "helper":
             # An empty entry clears previous helpers before Codex supplies its own.
-            return value == "" or bool(CODEX_HELPER.fullmatch(value))
+            if value == "":
+                return True
+            match = CODEX_HELPER.fullmatch(value)
+            if not match:
+                return False
+            if command == "commit":
+                return True
+            # A push can invoke the helper. Match the installed command or its
+            # resolved target without running it or resolving a supplied path.
+            codex = shutil.which("codex")
+            return bool(codex and os.path.isabs(codex)
+                        and match["path"] in (codex, os.path.realpath(codex)))
         return name == "usehttppath" and value == "true"
     if section == "http":
         if name == "proactiveauth":
@@ -1726,6 +1738,8 @@ def inherited_config_error(command):
     # Bound decimal conversion. Each pair requires two environment variables.
     if not re.fullmatch(r"[1-9][0-9]{0,9}", count) or int(count) > len(os.environ) // 2:
         return "Git の追加設定の件数（GIT_CONFIG_COUNT）が不正です。"
+    push_scopes = {}
+    push_helper = None
     for i in range(int(count)):
         # Even the key can contain credentials. Only report the variable's index.
         location = f"Git の追加設定（GIT_CONFIG_KEY_{i}）"
@@ -1735,18 +1749,39 @@ def inherited_config_error(command):
             return location + "のキーが未指定または不正です。"
         if value is None:
             return location + f"に対応する GIT_CONFIG_VALUE_{i} がありません。"
-        key = key.lower()
         section, _, option = key.partition(".")
-        if key == "color.ui":
+        section = section.lower()
+        if key.lower() == "color.ui":
             if value.lower() not in COLOR_MODES:
                 return location + "の表示色の指定が不正です。"
-        elif section in ("credential", "http"):
-            if command != "commit":
-                return location + f"に認証・HTTP 設定があるため、{command} を停止しました。"
-            if not valid_commit_transport_setting(section, option, value):
-                return location + "の認証・HTTP 設定の種類、適用範囲または値を確認できません。"
-        else:
+            continue
+        if section not in ("credential", "http"):
             return location + f"は未対応です。{command} の対象や送信先への影響を判定できません。"
+        if command not in ("commit", "push"):
+            return location + f"に認証・HTTP 設定があるため、{command} を停止しました。"
+        # Preserve the case of the URL path when grouping settings.
+        scope, _, name = option.rpartition(".")
+        name = name.lower()
+        if not valid_transport_setting(command, section, scope, name, value):
+            return location + "の認証・HTTP 設定の種類、適用範囲または値を確認できません。"
+        if command != "push":
+            continue
+
+        # Git accumulates helpers. Require a reset before the single Codex
+        # helper, and the same helper for every HTTPS scope.
+        _, seen = push_scopes.setdefault(scope, (location, set()))
+        if name == "helper" and not value:
+            name = "helper-reset"
+        if name in seen:
+            return location + "の認証・HTTP 設定が重複しているため、push を停止しました。"
+        if name == "helper":
+            if "helper-reset" not in seen or push_helper not in (None, value):
+                return location + "の認証・HTTP 設定の組み合わせを確認できないため、push を停止しました。"
+            push_helper = value
+        seen.add(name)
+    for location, seen in push_scopes.values():
+        if seen != PUSH_TRANSPORT_SETTINGS:
+            return location + "と同じ適用先の認証・HTTP 設定が不足しているため、push を停止しました。"
 
 
 def inspect_event(event, guard):
