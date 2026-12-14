@@ -1,0 +1,4 @@
+interface:
+  display_name: "バックエンド品質チェック"
+  short_description: "実装中の処理単位で同時更新・異常終了とデータの整合性を確認"
+  default_prompt: "$backend-quality-check を使って、単独で試せるサーバー処理と影響する既存処理を changed モードで確認してください。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "リリース前後の品質確認"
+  short_description: "公開前の準備と公開後の動作を分けて確認し、残る課題を伝える"
+  default_prompt: "$release-quality-check を使って、今回のリリース前に確認できた項目と保留事項をまとめてください。"

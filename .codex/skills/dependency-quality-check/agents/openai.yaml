@@ -1,0 +1,4 @@
+interface:
+  display_name: "依存関係品質チェック"
+  short_description: "依存、lockfile、脆弱性の確認"
+  default_prompt: "$dependency-quality-check を使って、ローカルの依存関係品質チェックを実行してください。"

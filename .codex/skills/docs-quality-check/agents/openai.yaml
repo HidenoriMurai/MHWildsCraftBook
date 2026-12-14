@@ -1,0 +1,4 @@
+interface:
+  display_name: "ドキュメント品質チェック"
+  short_description: "docs、リンク、仕様の確認"
+  default_prompt: "$docs-quality-check を使って、ローカルのドキュメント品質チェックを実行してください。"
