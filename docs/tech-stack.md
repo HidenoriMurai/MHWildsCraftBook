@@ -109,7 +109,7 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 
 選定時点の[typescript-eslint 8.75.0](https://github.com/typescript-eslint/typescript-eslint/blob/v8.75.0/packages/typescript-eslint/package.json)が対応するTypeScriptは4.8.4以上6.1.0未満である。TypeScript 7を使うため、静的解析にはOxlint、型検査にはvue-tscを採用する。
 
-[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)は文書・設定・フックを検証する。アプリの静的解析、型検査、テスト、ビルドは、開発環境の構築時に手元で実行できることを確認してCIに追加する。
+[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)はPython標準ライブラリで設計書とテストケースの対応も検証する。アプリの静的解析、型検査、テスト、ビルドは、開発環境の構築時に手元で実行できることを確認してCIに追加する。
 
 ## 3. Terraformで管理するAWSリソース
 
