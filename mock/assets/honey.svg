@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48">
+  <circle cx="0" cy="0" r="24" fill="#FBEDCA"/>
+  <g transform="translate(-6 -6)">
+    <path d="M0-6.6 5.7-3.3V3.3L0 6.6-5.7 3.3V-3.3Z" fill="#F3C967" stroke="#8B5D06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(6 -6)">
+    <path d="M0-6.6 5.7-3.3V3.3L0 6.6-5.7 3.3V-3.3Z" fill="#F3C967" stroke="#8B5D06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(0 5)">
+    <path d="M0-6.6 5.7-3.3V3.3L0 6.6-5.7 3.3V-3.3Z" fill="#F3C967" stroke="#8B5D06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <path d="M10 5Q3 14 10 15Q17 14 10 5" fill="#DA9223" stroke="#8B5D06" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
