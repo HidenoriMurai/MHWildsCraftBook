@@ -1,0 +1,146 @@
+# MHWildsCraftBook 技術スタック定義書
+
+初版では、**Vue 3とTypeScriptで画面を、GoとGinでREST APIを構築する**。MySQLにデータを保存し、AWSのインフラはTerraformで管理する。
+
+[要件定義書の技術的制約](requirements.md#42-技術的制約)に沿って、実務で利用され、一人でも開発・運用しやすい技術を選んだ。採用バージョンの基準日は **2026年12月14日** とする。環境構築後にこの組み合わせでビルドと結合テストを行い、AWS上の動作も確認する。
+
+## 1. システム構成
+
+```mermaid
+flowchart TD
+    Browser["PC・スマートフォンのブラウザ"]
+    Terraform["Terraform"]
+
+    subgraph AWS["AWS"]
+        subgraph Network["VPC"]
+            subgraph Public["パブリックサブネット"]
+                subgraph App["EC2 / Ubuntu Server"]
+                    Web["Nginx"]
+                    Assets["Vueのビルド成果物"]
+                    API["Go / Gin"]
+                    Web -->|静的ファイルを読み込む| Assets
+                    Web -->|REST APIへのリクエストを転送| API
+                end
+            end
+            subgraph Private["プライベートサブネット群"]
+                DB[("Amazon RDS / MySQL")]
+            end
+        end
+        State["非公開のS3バケット"]
+    end
+
+    Browser <-->|HTTPS| Web
+    API -->|SQL| DB
+    Terraform -.->|インフラを管理| Network
+    Terraform -.->|Stateを保存・ロック| State
+```
+
+### 画面とAPIの連携
+
+Nginxが同一ドメインで画面とAPIのリクエストを受け付ける。ブラウザはNginxが配信する静的ファイルを読み込み、Vueのシングルページアプリケーション（SPA）を実行する。画面とAPIはJSONでデータをやり取りする。
+
+例えば、PCでレシピに星を付けると、VueがAPIに登録を依頼する。Go側でログイン状態と入力を確認し、MySQLに保存する。スマートフォンで一覧を開き直すと、APIから最新のお気に入りを取得できる。
+
+### ログインとデータ保護
+
+- 本人用のアカウントを1件用意し、IDとパスワードでログインする。パスワードはハッシュ化して保存する。
+- サーバー側でセッションをMySQLに保存し、ブラウザにはセッションIDをCookieで渡す。ログアウト時に対象のセッションを無効化する。
+- 個人データを扱うAPIではログインを必須とし、データを変更するリクエストにはCSRF対策を行う。
+
+## 2. 採用技術とバージョン
+
+### フロントエンド
+
+| 技術 | 採用バージョン | 用途・選定理由 |
+| --- | --- | --- |
+| [Vue.js](https://github.com/vuejs/core/releases/tag/v3.5.47) | 3.5.47 | レシピ一覧や素材選択欄を再利用できる部品に分ける |
+| [TypeScript](https://github.com/microsoft/TypeScript/releases/tag/v7.0.2) | 7.0.2 | 入力値やAPIの応答に型を付け、実装時の取り違えを検出する |
+| [Vite](https://github.com/vitejs/vite/releases/tag/v8.4.2) | 8.4.2 | 開発サーバーの起動と本番用の静的ファイルの生成を担う |
+| [Vue Router](https://github.com/vuejs/router/releases/tag/v5.7.1) | 5.7.1 | レシピ一覧・詳細・素材詳細などの画面遷移を管理する |
+| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5) | 4.3.5 | PCとスマートフォンの画面幅に合わせて配置を調整する |
+| [shadcn-vue](https://github.com/unovue/shadcn-vue/releases/tag/v2.9.0) | 2.9.0（CLI） | 入力欄や削除確認ダイアログに既製のUI部品を取り込む |
+| [Node.js](https://nodejs.org/en/blog/release/v26.15.0) | 26.15.0 LTS | 開発・テスト・ビルド用の実行環境をそろえる |
+| [npm](https://github.com/nodejs/node/blob/v26.15.0/deps/npm/package.json) | 11.21.3 | フロントエンドの依存関係と実行スクリプトを管理する |
+
+選定時点で[Vue 3.6はリリース候補版](https://github.com/vuejs/core/releases/tag/v3.6.0-rc.19)のため、正式版の3.5.47を採用する。
+
+### バックエンド・データベース
+
+| 技術 | 採用バージョン | 用途・選定理由 |
+| --- | --- | --- |
+| [Go](https://go.dev/doc/devel/release) | 1.27.5 | APIの処理を実装し、実行ファイルをEC2に配置する |
+| [Gin](https://github.com/gin-gonic/gin/releases/tag/v1.12.0) | 1.12.0 | APIのルーティング、認証の共通処理、JSONの入出力を扱う |
+| `database/sql` | Go標準ライブラリ | SQLの実行とトランザクションを管理する |
+| [go-sql-driver/mysql](https://github.com/go-sql-driver/mysql/releases/tag/v1.11.0) | 1.11.0 | `database/sql`からMySQLに接続する |
+| [golang-migrate](https://github.com/golang-migrate/migrate/releases/tag/v4.20.1) | 4.20.1 | SQLによるスキーマ変更の適用順と履歴を管理する |
+| [MySQL](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/MySQL.Concepts.VersionMgmt.html) | 9.7.4 LTS | レシピ、共有素材、入手先の関係とセッションを保存する |
+| Go Modules | Go標準機能 | Goの依存関係を管理する |
+
+初版ではテーブルの結合条件と検索結果の関係を学べるよう、ORMを導入せずにSQLを直接記述する。例えば「薬草」での素材名検索では、薬草を直接使う「回復薬」を取得し、回復薬を介して使う「回復薬グレート」は除外する。
+
+MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-rds-mysql-974-available/)を選ぶ。[Goドライバーのテスト対象](https://github.com/go-sql-driver/mysql/blob/v1.11.0/.github/workflows/test.yml)にも9.7系が含まれる。
+
+### インフラ・開発環境
+
+| 技術 | 採用バージョン | 用途・選定理由 |
+| --- | --- | --- |
+| [Terraform](https://releases.hashicorp.com/terraform/) | 1.17.3 | AWS構成をコードで管理し、反映前に変更内容を確認する |
+| [Terraform AWS Provider](https://github.com/hashicorp/terraform-provider-aws/releases/tag/v6.75.0) | 6.75.0 | TerraformからAWSリソースを管理する |
+| [Ubuntu Server](https://releases.ubuntu.com/26.04/) | 26.04 LTS | EC2のOSに長期サポート版を使う |
+| [Nginx](https://nginx.org/en/download.html) | 1.30.9 Stable | HTTPSの受付、静的ファイルの配信、APIへの転送を担う |
+| [Docker Engine](https://docs.docker.com/engine/release-notes/29/) | 29.10.2 | ローカルでコンテナを実行する |
+| [Docker Compose](https://github.com/docker/compose/releases/tag/v5.8.1) | 5.8.1 | アプリとMySQLを含む開発環境を再現する |
+| [Certbot](https://github.com/certbot/certbot/releases/tag/v5.11.0) | 5.11.0 | HTTPS用の証明書を取得・更新する |
+| GitHub Actions | マネージドサービス | プルリクエストの変更を自動検証する |
+
+### テスト・品質管理
+
+| 技術 | 採用バージョン | 用途・選定理由 |
+| --- | --- | --- |
+| [Vitest](https://github.com/vitest-dev/vitest/releases/tag/v5.1.2) | 5.1.2 | 検索条件の組み合わせなど画面側の処理を単体で検証する |
+| [Vue Test Utils](https://github.com/vuejs/test-utils/releases/tag/v2.6.0) | 2.6.0 | 入力・クリックに対するVueコンポーネントの動作を確認する |
+| [vue-tsc](https://github.com/vuejs/language-tools/releases/tag/v3.4.1) | 3.4.1 | Vueのテンプレートを含めて型を検査する |
+| [Oxlint](https://github.com/oxc-project/oxc/releases/tag/oxlint_v1.97.0) | 1.97.0 | TypeScriptとVueファイルのスクリプト部分を静的解析する |
+| [Playwright](https://github.com/microsoft/playwright/releases/tag/v1.66.0) | 1.66.0 | ブラウザでログインからレシピの登録・検索までを通して確認する |
+| `testing`・`net/http/httptest` | Go標準ライブラリ | 業務処理とAPIの応答をテストする |
+| `gofmt`・`go vet` | Go標準機能 | コードの整形と静的解析を行う |
+
+選定時点の[typescript-eslint 8.75.0](https://github.com/typescript-eslint/typescript-eslint/blob/v8.75.0/packages/typescript-eslint/package.json)が対応するTypeScriptは4.8.4以上6.1.0未満である。TypeScript 7を使うため、静的解析にはOxlint、型検査にはvue-tscを採用する。
+
+[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)は文書・設定・フックを検証する。アプリの静的解析、型検査、テスト、ビルドは、開発環境の構築時に手元で実行できることを確認してCIに追加する。
+
+## 3. Terraformで管理するAWSリソース
+
+個人利用を前提に、初版はEC2を1台、RDSをシングルAZ構成とする。RDSはインターネットに公開せず、同じVPC内のEC2からだけ接続できるようにする。構築前に[AWSの確認手順](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.RegionSupport.html)に沿って、対象リージョンでMySQL 9.7.4を利用できる小型DBインスタンスの有無と料金を確認する。
+
+| AWSリソース | 管理する内容 |
+| --- | --- |
+| VPC | アプリとDBを配置するネットワーク |
+| Subnet | EC2用のパブリックサブネットとRDS用のプライベートサブネット |
+| Internet Gateway・Route Table | パブリックサブネットからインターネットへの経路 |
+| Security Group | EC2への通信と、EC2からRDSへの接続制限 |
+| EC2 | NginxとGoのAPIを実行するサーバー |
+| Elastic IP | EC2の固定パブリックIPアドレス |
+| RDS | MySQLの実行環境 |
+| IAM Role | EC2が必要なAWSリソースにアクセスするための権限 |
+| S3 | Terraformの状態ファイル（State）の保存先 |
+
+Stateは非公開のS3バケットに保存し、暗号化とバージョニングを有効にする。同時更新を防ぐため、[S3バックエンドのネイティブロック](https://developer.hashicorp.com/terraform/language/backend/s3)を使う。
+
+## 4. バージョンの固定と更新
+
+1. 正式リリース済みの最新安定版を選び、長期サポート版がある場合は最新のLTSを優先する。Alpha、Beta、RC、Preview、Nightlyは原則採用しない。
+2. 環境構築時に最新のリリースと依存関係の互換性を再確認する。動作確認したバージョンを固定し、ローカル・CI・本番で共通の技術は同じバージョンを使う。
+3. 更新時は対象のテストとビルドを実行し、採用バージョンと選定理由をこの文書に反映する。
+
+| 対象 | 環境構築時に使う管理ファイル |
+| --- | --- |
+| フロントエンド | `package.json`・`package-lock.json` |
+| Node.js | `.nvmrc` |
+| Go | `go.mod`・`go.sum` |
+| Terraform | `versions.tf`・`.terraform.lock.hcl` |
+| Docker | `Dockerfile`・`compose.yaml` |
+
+- Dockerイメージにはバージョンを明示し、可変の `latest` タグは使わない。
+- Terraformの[依存関係ロックファイル](https://developer.hashicorp.com/terraform/language/files/dependency-lock)には、選択したプロバイダーのバージョンが記録される。このファイルはGitで管理する。
+- Terraform State、環境変数の実値、認証情報はGit管理対象外とする。

@@ -200,7 +200,7 @@ flowchart TD
 | データベース実行環境 | AWS RDS |
 
 RDSはインターネットから直接アクセスできない構成とする。[AWS公式の構成例](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.Scenarios.html)を参照する。
-具体的な技術スタックは、これらの条件を踏まえて次の工程で決定する。
+これらの条件に基づく採用技術、バージョン、AWS構成は[技術スタック定義書](tech-stack.md)にまとめる。
 
 ### 4.3 初版の対象外
 
