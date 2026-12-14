@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="title desc" font-family="'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif">
+  <title id="title">レシピ詳細（スマートフォン）</title>
+  <desc id="desc">回復薬グレートの素材は回復薬とハチミツが各1個。素材ごとに入手先を示し、素材詳細に進める。</desc>
+  <rect x="0" y="0" width="390" height="844" fill="#F8F5EB"/>
+  <g aria-label="共通ヘッダー">
+    <rect x="0" y="0" width="390" height="60" fill="#1C513D"/>
+    <g transform="translate(33 31) scale(0.77)">
+      <path d="M0 15Q-9 9-19 11V-6Q-8-7 0 1 8-7 19-6V11Q9 9 0 15ZM0 1V15M-15 6Q-9 6-5 9M15 6Q9 6 5 9" fill="none" stroke="#FFFDF7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M0-2Q-9-10 0-19Q9-10 0-2M-4-5Q-14-5-14-14Q-6-13-4-5M4-5Q14-5 14-14Q6-13 4-5" fill="#F3CC78"/>
+    </g>
+    <text x="57" y="37" font-size="19" font-weight="700" fill="#FFFDF7" font-family="Georgia, 'Times New Roman', serif">MHWildsCraftBook</text>
+    <g transform="translate(282.5 20.5) scale(0.7917)">
+      <path d="M10 4H4v16h6M10 12h12m-5-5 5 5-5 5" fill="none" stroke="#FFFDF7" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="374" y="35" font-size="13" font-weight="500" fill="#FFFDF7" text-anchor="end">ログアウト</text>
+  </g>
+  <g transform="translate(18 84) scale(0.8333)">
+    <path d="M10 5 3 12l7 7M3 12h18" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <text x="46" y="99" font-size="14" font-weight="600" fill="#1C513D">レシピ一覧へ</text>
+  <rect x="290" y="72" width="84" height="44" rx="9" fill="#FFFDF7" stroke="#ABB8A9" stroke-width="1"/>
+  <g transform="translate(305.5 85.5) scale(0.7083)">
+    <path d="M4 15 16.5 2.5l5 5L9 20l-6 1ZM14 5l5 5" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <text x="344.5" y="99" font-size="14" font-weight="600" fill="#1C513D" text-anchor="middle">編集</text>
+  <g aria-label="完成品と効果">
+    <rect x="16" y="126" width="358" height="134" rx="14" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <rect x="17" y="127" width="356" height="132" rx="13" fill="#EDF3E7"/>
+    <g transform="translate(59 173) scale(1.125)">
+      <circle cx="0" cy="0" r="24" fill="#E0F0DE"/>
+      <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#236142" stroke-width="1.4"/>
+      <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#236142" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-10 3Q-6 0 0 2T10 2Q12 13 2 13H-2Q-12 13-10 3Z" fill="#236142"/>
+      <path d="M-7 -9L7 -9" fill="none" stroke="#236142" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-6 -5L6 -5" fill="none" stroke="#236142" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-3 7L3 7" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M0 4L0 10" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="98" y="156" font-size="14" font-weight="600" fill="#526358">No. 002</text>
+    <rect x="170" y="139" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
+    <text x="191" y="155" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
+    <text x="98" y="191" font-size="21" font-weight="700" fill="#20352C" font-family="'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif">回復薬グレート</text>
+    <g transform="translate(331.5 157.5) scale(1.125)">
+      <path d="M12 2 15 8.4 22 9.2 16.8 14 18.2 21 12 17.4 5.8 21 7.2 14 2 9.2 9 8.4Z" fill="#F0BE45" stroke="#8B5D06" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <path d="M32 211L358 211" fill="none" stroke="#CDDCC9" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="32" y="241" font-size="14" font-weight="700" fill="#1C513D">完成  1 個</text>
+    <path d="M117 226L117 245" fill="none" stroke="#BDCEBB" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="134" y="241" font-size="14" fill="#20352C">体力を大きく回復する</text>
+  </g>
+  <g aria-label="必要素材と入手先">
+    <g transform="translate(18 285) scale(0.8333)">
+      <path d="M20 3C14 7 8 3 4 11c-3 9 7 12 13 7 4-3 4-9 3-15ZM3 22 15 10M9 16h5" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="48" y="301" font-size="17" font-weight="700" fill="#1C513D">必要素材と入手先</text>
+    <text x="371" y="301" font-size="14" font-weight="500" fill="#526358" text-anchor="end">2 種類</text>
+    <rect x="16" y="319" width="358" height="117" rx="14" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(51 351) scale(0.833)">
+      <circle cx="0" cy="0" r="24" fill="#E0F0DE"/>
+      <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#236142" stroke-width="1.4"/>
+      <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#236142" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-10 3Q-6 0 0 2T10 2Q12 13 2 13H-2Q-12 13-10 3Z" fill="#236142"/>
+      <path d="M-7 -9L7 -9" fill="none" stroke="#236142" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M-6 -5L6 -5" fill="none" stroke="#236142" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="-4" cy="6" r="1.6" fill="#FFFFFF"/>
+    </g>
+    <text x="82" y="358" font-size="16" font-weight="700" fill="#20352C">回復薬</text>
+    <text x="141" y="358" font-size="16" font-weight="700" fill="#1C513D">×1</text>
+    <g transform="translate(343 343) scale(0.75)">
+      <path d="M9 5l7 7-7 7" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <path d="M32 379L358 379" fill="none" stroke="#D6DBCE" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <g transform="translate(32 391) scale(0.6667)">
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="56" y="404" font-size="14" fill="#20352C">物資補給所で購入</text>
+    <rect x="274" y="391" width="80" height="24" rx="12" fill="#E8F0E5"/>
+    <text x="314" y="407" font-size="12" font-weight="600" fill="#1C513D" text-anchor="middle">作り方あり</text>
+    <rect x="16" y="446" width="358" height="117" rx="14" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(51 478) scale(0.833)">
+      <circle cx="0" cy="0" r="24" fill="#FBEDCA"/>
+      <g transform="translate(-6 -6)">
+        <path d="M0-6.6 5.7-3.3V3.3L0 6.6-5.7 3.3V-3.3Z" fill="#F3C967" stroke="#8B5D06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(6 -6)">
+        <path d="M0-6.6 5.7-3.3V3.3L0 6.6-5.7 3.3V-3.3Z" fill="#F3C967" stroke="#8B5D06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(0 5)">
+        <path d="M0-6.6 5.7-3.3V3.3L0 6.6-5.7 3.3V-3.3Z" fill="#F3C967" stroke="#8B5D06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <path d="M10 5Q3 14 10 15Q17 14 10 5" fill="#DA9223" stroke="#8B5D06" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="82" y="485" font-size="16" font-weight="700" fill="#20352C">ハチミツ</text>
+    <text x="157" y="485" font-size="16" font-weight="700" fill="#1C513D">×1</text>
+    <g transform="translate(343 470) scale(0.75)">
+      <path d="M9 5l7 7-7 7" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <path d="M32 506L358 506" fill="none" stroke="#D6DBCE" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+    <g transform="translate(32 518) scale(0.6667)">
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="56" y="531" font-size="14" fill="#20352C">隔ての砂原　エリア 8</text>
+    <text x="56" y="552" font-size="14" fill="#526358">緋の森　エリア 3</text>
+  </g>
+  <g aria-label="メモとレシピの操作">
+    <rect x="16" y="573" width="358" height="89" rx="14" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(32 588) scale(0.8333)">
+      <path d="M5 3h14v12l-6 6H5ZM13 21v-6h6M9 8h6m-6 4h4" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="62" y="604" font-size="15" font-weight="700" fill="#1C513D">自分用メモ</text>
+    <text x="32" y="638" font-size="15" fill="#20352C">クエスト前に準備する</text>
+    <rect x="99" y="691" width="192" height="46" rx="9" fill="none"/>
+    <g transform="translate(137 705) scale(0.75)">
+      <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4 0v7" fill="none" stroke="#9F3528" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <text x="208" y="719" font-size="15" font-weight="600" fill="#9F3528" text-anchor="middle">レシピを削除</text>
+    <g aria-label="下部ナビゲーション">
+      <rect x="0" y="772" width="390" height="72" fill="#FFFDF7"/>
+      <path d="M0 772L390 772" fill="none" stroke="#D6DBCE" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="9" y="773" width="112" height="3" rx="1" fill="#1C513D"/>
+      <g transform="translate(53.5 785.5) scale(0.9583)">
+        <path d="M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Z M12 6v15" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <text x="65" y="827" font-size="13" font-weight="700" fill="#1C513D" text-anchor="middle">レシピ</text>
+      <g transform="translate(183.5 785.5) scale(0.9583)">
+        <path d="M20 3C14 7 8 3 4 11c-3 9 7 12 13 7 4-3 4-9 3-15ZM3 22 15 10M9 16h5" fill="none" stroke="#526358" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <text x="195" y="827" font-size="13" font-weight="500" fill="#526358" text-anchor="middle">素材</text>
+      <path d="M258 787L258 829" fill="none" stroke="#D6DBCE" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="275" y="785" width="99" height="46" rx="9" fill="#E8F0E5" stroke="#E8F0E5" stroke-width="1"/>
+      <g transform="translate(296.5 799) scale(0.75)">
+        <path d="M16.5 16.5 22 22M18.5 10.5a8 8 0 1 1-16 0 8 8 0 1 1 16 0" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+      <text x="337.5" y="813" font-size="15" font-weight="600" fill="#1C513D" text-anchor="middle">検索</text>
+    </g>
+  </g>
+</svg>
