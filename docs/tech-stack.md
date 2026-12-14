@@ -2,7 +2,7 @@
 
 初版では、**Vue 3とTypeScriptで画面を、GoとGinでREST APIを構築する**。MySQLにデータを保存し、AWSのインフラはTerraformで管理する。
 
-[要件定義書の技術的制約](requirements.md#42-技術的制約)に沿って、実務で利用され、一人でも開発・運用しやすい技術を選んだ。採用バージョンの基準日は **2026年12月14日** とする。環境構築後にこの組み合わせでビルドと結合テストを行い、AWS上の動作も確認する。
+[要件定義書](requirements.md)にある機能を一人で開発・運用できるよう、実務での利用実績がある技術を選んだ。採用バージョンの基準日は **2026年12月14日** とする。環境構築後にこの組み合わせでビルドと結合テストを行い、AWS上の動作も確認する。
 
 ## 1. システム構成
 
@@ -111,7 +111,9 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 
 ## 3. Terraformで管理するAWSリソース
 
-個人利用を前提に、初版はEC2を1台、RDSをシングルAZ構成とする。RDSはインターネットに公開せず、同じVPC内のEC2からだけ接続できるようにする。構築前に[AWSの確認手順](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.RegionSupport.html)に沿って、対象リージョンでMySQL 9.7.4を利用できる小型DBインスタンスの有無と料金を確認する。
+個人利用を前提に、初版はEC2を1台、RDSをシングルAZ構成とする。[AWS公式の構成例](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.Scenarios.html)に沿って、RDSはインターネットに公開せず、同じVPC内のEC2からだけ接続できるようにする。
+
+構築前に、対象リージョンで[MySQL 9.7.4に対応するDBインスタンス](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.RegionSupport.html)を調べ、小型インスタンスの有無と料金を確認する。
 
 | AWSリソース | 管理する内容 |
 | --- | --- |
