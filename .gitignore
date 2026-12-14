@@ -1,0 +1,47 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor and IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencies
+node_modules/
+.pnpm-store/
+vendor/
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local work notes
+docs/worklog/*
+docs/workLog/*
+!docs/workLog/
+!docs/workLog/README.md
+!docs/workLog/release-history.md
+
+# Caches and temporary files
+.cache/
+.tmp/
+tmp/
+*.tsbuildinfo

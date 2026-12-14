@@ -1,0 +1,4 @@
+interface:
+  display_name: "フロントエンド品質チェック"
+  short_description: "実装中の画面単位で入力・非同期操作と関連画面への影響を確認"
+  default_prompt: "$frontend-quality-check を使って、単独で試せる画面や操作と影響する既存画面を changed モードで確認してください。"

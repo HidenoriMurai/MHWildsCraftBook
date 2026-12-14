@@ -1,0 +1,4 @@
+interface:
+  display_name: "機能別品質チェック"
+  short_description: "実装前の期待値の決定と機能単位の結合・回帰確認を行う"
+  default_prompt: "$feature-quality-check を使って、合意した受け入れ条件から期待値を決め、現段階で可能な機能の検証を行ってください。"

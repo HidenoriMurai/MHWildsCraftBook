@@ -1,0 +1,4 @@
+interface:
+  display_name: "CIの導入と更新"
+  short_description: "既存の検証コマンドを使ってプロジェクトに合うCIを構築する"
+  default_prompt: "$ci-setup を使って、手元の検証を確認し、既存設定を保ってPRの自動テストを整えてください。"

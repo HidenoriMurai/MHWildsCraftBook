@@ -1,0 +1,4 @@
+interface:
+  display_name: "性能の確認"
+  short_description: "同じ条件で主要な操作を測定し、目標と変更前の性能を比較する"
+  default_prompt: "$performance-quality-check を使って、変更前後の応答時間を同じ条件で比較してください。"
