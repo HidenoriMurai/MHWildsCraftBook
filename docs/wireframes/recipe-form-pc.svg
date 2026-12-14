@@ -77,9 +77,8 @@
       <path d="M5 3h14v12l-6 6H5ZM13 21v-6h6M9 8h6m-6 4h4" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <text x="688" y="213" font-size="20" font-weight="700" fill="#1C513D">この作り方</text>
-    <text x="658" y="260" font-size="14" font-weight="600" fill="#20352C">調合リスト番号</text>
-    <rect x="658" y="278" width="267" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>
-    <text x="672" y="307" font-size="16" fill="#20352C">002</text>
+    <text x="658" y="260" font-size="14" font-weight="600" fill="#20352C">レシピ番号</text>
+    <text x="658" y="306" font-size="14" fill="#526358">No. 002</text>
     <text x="943" y="260" font-size="14" font-weight="600" fill="#20352C">完成個数</text>
     <text x="1008" y="260" font-size="12" font-weight="600" fill="#9F3528">必須</text>
     <rect x="943" y="278" width="261" height="46" rx="8" fill="#FFFFFF" stroke="#ABB8A9" stroke-width="1"/>

@@ -67,8 +67,8 @@
     <path d="M5 9l7 7 7-7" fill="none" stroke="#1C513D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
   <g aria-label="001 回復薬">
-    <rect x="48" y="390" width="456" height="86" rx="11" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
-    <g transform="translate(85 433) scale(0.917)">
+    <rect x="48" y="390" width="456" height="70" rx="11" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(85 425) scale(0.917)">
       <circle cx="0" cy="0" r="24" fill="#E0F0DE"/>
       <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#236142" stroke-width="1.4"/>
       <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#236142" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -77,19 +77,18 @@
       <path d="M-6 -5L6 -5" fill="none" stroke="#236142" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="-4" cy="6" r="1.6" fill="#FFFFFF"/>
     </g>
-    <text x="120" y="417" font-size="13" font-weight="600" fill="#526358">001</text>
-    <text x="156" y="418" font-size="17" font-weight="700" fill="#20352C">回復薬</text>
-    <rect x="401" y="401" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
-    <text x="422" y="417" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
-    <text x="120" y="450" font-size="14" fill="#526358">薬草 ×1</text>
-    <g transform="translate(465.5 421.5) scale(0.9583)">
+    <text x="120" y="430" font-size="13" font-weight="600" fill="#526358">001</text>
+    <text x="156" y="431" font-size="17" font-weight="700" fill="#20352C">回復薬</text>
+    <rect x="401" y="413.5" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
+    <text x="422" y="430" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
+    <g transform="translate(465.5 413.5) scale(0.9583)">
       <path d="M12 2 15 8.4 22 9.2 16.8 14 18.2 21 12 17.4 5.8 21 7.2 14 2 9.2 9 8.4Z" fill="none" stroke="#607165" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
   </g>
   <g aria-label="002 回復薬グレート">
-    <rect x="48" y="486" width="456" height="86" rx="11" fill="#E9F2E7" stroke="#1C513D" stroke-width="1.6"/>
-    <rect x="49" y="499" width="4" height="60" rx="2" fill="#1C513D"/>
-    <g transform="translate(85 529) scale(0.917)">
+    <rect x="48" y="470" width="456" height="70" rx="11" fill="#E9F2E7" stroke="#1C513D" stroke-width="1.6"/>
+    <rect x="49" y="483" width="4" height="44" rx="2" fill="#1C513D"/>
+    <g transform="translate(85 505) scale(0.917)">
       <circle cx="0" cy="0" r="24" fill="#E0F0DE"/>
       <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#236142" stroke-width="1.4"/>
       <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#236142" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -99,18 +98,17 @@
       <path d="M-3 7L3 7" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M0 4L0 10" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
-    <text x="120" y="513" font-size="13" font-weight="600" fill="#526358">002</text>
-    <text x="156" y="514" font-size="17" font-weight="700" fill="#20352C">回復薬グレート</text>
-    <rect x="401" y="497" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
-    <text x="422" y="513" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
-    <text x="120" y="546" font-size="14" fill="#526358">回復薬 ×1 ＋ ハチミツ ×1</text>
-    <g transform="translate(465.5 517.5) scale(0.9583)">
+    <text x="120" y="510" font-size="13" font-weight="600" fill="#526358">002</text>
+    <text x="156" y="511" font-size="17" font-weight="700" fill="#20352C">回復薬グレート</text>
+    <rect x="401" y="493.5" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
+    <text x="422" y="510" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
+    <g transform="translate(465.5 493.5) scale(0.9583)">
       <path d="M12 2 15 8.4 22 9.2 16.8 14 18.2 21 12 17.4 5.8 21 7.2 14 2 9.2 9 8.4Z" fill="#F0BE45" stroke="#8B5D06" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
   </g>
-  <g aria-label="004 解毒薬">
-    <rect x="48" y="582" width="456" height="86" rx="11" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
-    <g transform="translate(85 625) scale(0.917)">
+  <g aria-label="003 解毒薬">
+    <rect x="48" y="550" width="456" height="70" rx="11" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(85 585) scale(0.917)">
       <circle cx="0" cy="0" r="24" fill="#E0EEF1"/>
       <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#376783" stroke-width="1.4"/>
       <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#376783" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -119,18 +117,17 @@
       <path d="M-6 -5L6 -5" fill="none" stroke="#376783" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="-4" cy="6" r="1.6" fill="#FFFFFF"/>
     </g>
-    <text x="120" y="609" font-size="13" font-weight="600" fill="#526358">004</text>
-    <text x="156" y="610" font-size="17" font-weight="700" fill="#20352C">解毒薬</text>
-    <rect x="401" y="593" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
-    <text x="422" y="609" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
-    <text x="120" y="642" font-size="14" fill="#526358">げどく草 ×1</text>
-    <g transform="translate(465.5 613.5) scale(0.9583)">
+    <text x="120" y="590" font-size="13" font-weight="600" fill="#526358">003</text>
+    <text x="156" y="591" font-size="17" font-weight="700" fill="#20352C">解毒薬</text>
+    <rect x="401" y="573.5" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
+    <text x="422" y="590" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
+    <g transform="translate(465.5 573.5) scale(0.9583)">
       <path d="M12 2 15 8.4 22 9.2 16.8 14 18.2 21 12 17.4 5.8 21 7.2 14 2 9.2 9 8.4Z" fill="none" stroke="#607165" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
   </g>
-  <g aria-label="005 漢方薬">
-    <rect x="48" y="678" width="456" height="86" rx="11" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
-    <g transform="translate(85 721) scale(0.917)">
+  <g aria-label="004 漢方薬">
+    <rect x="48" y="630" width="456" height="70" rx="11" fill="#FFFDF7" stroke="#D6DBCE" stroke-width="1"/>
+    <g transform="translate(85 665) scale(0.917)">
       <circle cx="0" cy="0" r="24" fill="#E0F0DE"/>
       <rect x="-5" y="-16" width="10" height="6" rx="1.5" fill="#D4AA74" stroke="#236142" stroke-width="1.4"/>
       <path d="M-6-10H6V-4C21 6 10 16 3 16H-3C-14 16-19 4-6-4Z" fill="#FFFDF7" stroke="#236142" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -139,12 +136,11 @@
       <path d="M-6 -5L6 -5" fill="none" stroke="#236142" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M0 3l4 4-4 4-4-4Z" fill="#FFFFFF"/>
     </g>
-    <text x="120" y="705" font-size="13" font-weight="600" fill="#526358">005</text>
-    <text x="156" y="706" font-size="17" font-weight="700" fill="#20352C">漢方薬</text>
-    <rect x="401" y="689" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
-    <text x="422" y="705" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
-    <text x="120" y="738" font-size="14" fill="#526358">解毒薬 ×1 ＋ アオキノコ ×1</text>
-    <g transform="translate(465.5 709.5) scale(0.9583)">
+    <text x="120" y="670" font-size="13" font-weight="600" fill="#526358">004</text>
+    <text x="156" y="671" font-size="17" font-weight="700" fill="#20352C">漢方薬</text>
+    <rect x="401" y="653.5" width="42" height="23" rx="11.5" fill="#E0F0DE"/>
+    <text x="422" y="670" font-size="12" font-weight="600" fill="#236142" text-anchor="middle">回復</text>
+    <g transform="translate(465.5 653.5) scale(0.9583)">
       <path d="M12 2 15 8.4 22 9.2 16.8 14 18.2 21 12 17.4 5.8 21 7.2 14 2 9.2 9 8.4Z" fill="none" stroke="#607165" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
   </g>
