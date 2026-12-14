@@ -56,7 +56,7 @@ flowchart TD
   F --> H["docs/quality/features/<slug>.md"]
   E --> I["AGENTS.md"]
   E --> J["docs/quality/project.md"]
-  E --> M["docs/architecture-template.md"]
+  E --> M["docs/architecture.md"]
   F --> N["docs/feature-template.md"]
   L --> K
 ```

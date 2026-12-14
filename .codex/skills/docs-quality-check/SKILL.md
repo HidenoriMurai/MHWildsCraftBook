@@ -20,7 +20,7 @@ description: Markdown、README、architecture docs、feature specs、Mermaid図�
    - Product/spec docs: requirements、features、screens、architecture、永続化、infrastructure。
    - Developer docs: setup、scripts、quality gates、interface contracts。
    - ワークフローdocs: issue/PR rules、review guidelines、CI instructions。
-   - テンプレートdocs: `docs/feature-template.md`、`docs/architecture-template.md`、`docs/quality/feature-template.md` など。
+   - テンプレートdocs: `docs/feature-template.md`、`docs/quality/feature-template.md` など。
    - 生成docs: プロジェクトが生成物を追跡すると定めていない限り、source-of-truthファイルだけを編集する。
 
 3. 実行モードを選ぶ。
@@ -42,7 +42,7 @@ description: Markdown、README、architecture docs、feature specs、Mermaid図�
 - table、code fence、Mermaid fence、headingが正しい形式であること。
 - README、docs index、変更されたfeature docsが互いに矛盾していないこと。
 - 実装挙動が適切なsource-of-truth docに記載されていること。
-- architecture docsがある場合は `docs/architecture-template.md` の依存境界、外部サービス境界、運用前提と矛盾していないこと。
+- 関連文書が `docs/architecture.md` に定めた依存境界、外部サービス境界、運用前提と矛盾していないこと。
 - 機能定義と機能別品質仕様を導入している場合、slugと受け入れ条件が整合していること。
 - TODO/FIXME印が意図的で、必要な受け入れ条件の代わりになっていないこと。
 
