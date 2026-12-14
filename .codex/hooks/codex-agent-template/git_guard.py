@@ -185,7 +185,7 @@ def check(command, args, root, git):
             return MAIN
     elif command == "push":
         return push(args, root, git)
-    elif command == "reset" and long_flag(flags, "--hard"):
+    elif command == "reset" and long_flag(flags, "--hard", "--merge"):
         return DISCARD
     elif command == "branch" and (short_flag(flags, "D") or short_flag(flags, "f")
                                   or long_flag(flags, "--force")):
