@@ -35,6 +35,7 @@ def add_heading(anchors, title):
         suffix += 1
         anchor = f"{slug}-{suffix}"
     anchors.add(anchor)
+    return anchor
 
 
 def broken_links(files, documents):
