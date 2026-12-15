@@ -38,6 +38,8 @@
 
 素材として保存した直後と、完成品の役割だけが残った後で候補を比較する。
 
+[性能測定 PT-02・PT-05](../test-design.md#主要操作の性能測定)では、全素材の表示と素材名による絞り込みを別々に測る。
+
 関連する品質仕様は[F-07 素材名検索](f-07-ingredient-search.md)、[F-14 素材登録](f-14-material-create.md)、[F-16 素材削除](f-16-material-delete.md)、[F-18 調合レシピの参照](f-18-recipe-navigation.md)。
 
 ## 8. 手動確認

@@ -32,11 +32,13 @@
 
 ## 設計資料
 
+- [開発計画書](docs/development-plan.md)で、環境構築から実演までの10段階と各段階の完了条件を確認できます。
+- [初期データ定義書](docs/initial-data.md)に、初回登録する12件の配合・効果と、素材17種類の入手先を出典付きでまとめています。
 - [開発環境設計書](docs/development-environment.md)に、構築後の起動手順、ローカルHTTPS、開発用と試験用のDBの分け方をまとめています。
 - [インフラ詳細・運用設計書](docs/infrastructure.md)では、EC2・RDSの構成、固定IPでのHTTPS、費用の計算と自動停止を説明します。[リリース確認表](docs/operations/release-checklist.md)から[監視](docs/operations/monitoring.md)・[復旧](docs/operations/recovery.md)・撤去と翌日の請求確認までたどれます。
 - [機能索引と総合テスト設計書](docs/quality/test-design.md)から、21機能の詳細設計・品質仕様と、完成条件19項目の確認手順を探せます。
 - [PRの自動検証とローカルでの確認](docs/quality/project.md#9-pr-の自動検証とローカルでの確認)では、設計書の対応漏れやリンク切れを検出する手順を説明します。
-- [要件定義書](docs/requirements.md)に、機能、画面構成、完成条件をまとめています。
+- [要件定義書](docs/requirements.md)に、機能、画面構成、[対応環境と性能目標](docs/requirements.md#対応環境と想定規模)、完成条件をまとめています。
 - [UI/UX設計書](docs/ui-ux.md)では、7種類の画面をスマートフォンとPCのワイヤーフレームで見比べながら、レシピの検索、素材の参照、登録・編集の操作を確認できます。
 - [技術スタック定義書](docs/tech-stack.md)に、採用バージョン、選定理由、AWS構成、更新方針をまとめています。
 - [アーキテクチャ設計書](docs/architecture.md)では、画面とAPIの役割分担を、登録・検索・作り方の参照・ログインの流れに沿って説明します。

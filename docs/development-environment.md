@@ -94,7 +94,7 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 ```
 
 - [DBの準備完了](https://docs.docker.com/compose/how-tos/startup-order/)を待ち、スキーマと初期データを[別の版で一度ずつ適用](database.md#7-初期データの投入)する。本人用アカウントは環境ごとに1件だけ用意し、既存なら上書きしない。パスワードを引数や履歴に残さない。
-- ログイン後、001〜012の全件が星なしで、回復4件、ほか4カテゴリ各2件であることを確認する。初期値の照合には[要件の一覧](requirements.md#31-初期データ)を使う。モックの仮データは投入しない。
+- ログイン後、001〜012の全件が星なしで、回復4件、ほか4カテゴリ各2件であることを確認する。初期値の照合には[初期データ定義書](initial-data.md)を使う。モックの仮データは投入しない。
 - Vueの変更はViteで反映する。Goの変更はAPIを再ビルドして起動し直す。依存や設定の変更時は対象イメージを再ビルドし、DB変更時は先に現在の版と未適用分を確認する。
 
 日常の操作は上の `docker compose` から `-f compose.dev.yaml` までを共通にし、末尾を次のように替える。
@@ -117,7 +117,7 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 | 3 | 実MySQLでマイグレーション、制約、同時更新、再起動を検査 | 初期12件と編集後の保持、古い版の拒否、失敗時の取り消しが成立する |
 | 4 | `e2e` でPlaywrightからNginx経由で操作 | ログイン、検索、保存、別端末相当の再取得、片方のログアウトを確認できる |
 
-[総合テスト設計](quality/test-design.md#2-テスト環境と自動化)の順序と試験データを使う。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。既存のGitHub Actionsの2ジョブを維持し、上記を手元で検証できた順に[PR検査](quality/project.md#9-pr-の自動検証とローカルでの確認)に追加する。PR用のジョブにAWSの権限を付与しない。
+[総合テスト設計](quality/test-design.md#2-テスト環境と自動化)の順序と試験データを使う。[主要操作の性能測定](quality/test-design.md#主要操作の性能測定)には、機能試験と分けた試験用DBを用意する。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。既存のGitHub Actionsの2ジョブを維持し、上記を手元で検証できた順に[PR検査](quality/project.md#9-pr-の自動検証とローカルでの確認)に追加する。PR用のジョブにAWSの権限を付与しない。
 
 ## 6. 困ったとき
 
