@@ -4,6 +4,8 @@
 
 初版では画面にVue 3とTypeScript、REST APIにGoとGin、データベースにMySQLを採用します。AWSのインフラはTerraformで管理します。
 
+**現在は設計と操作モックの段階です。** 開発・試験はMac上のDocker Composeで行い、課題を実演する間だけAWSに公開する計画です。準備を含め原則6時間、無料枠に頼らず1回1ドル・月12ドル以内を目指します。
+
 ## 操作モックを試す
 
 1. リポジトリ内の `mock/index.html` をブラウザで直接開きます。インストール、ビルド、サーバー起動は不要です。
@@ -30,6 +32,8 @@
 
 ## 設計資料
 
+- [開発環境設計書](docs/development-environment.md)に、構築後の起動手順、ローカルHTTPS、開発用と試験用のDBの分け方をまとめています。
+- [インフラ詳細・運用設計書](docs/infrastructure.md)では、EC2・RDSの構成、固定IPでのHTTPS、費用の計算と自動停止を説明します。[リリース確認表](docs/operations/release-checklist.md)から[監視](docs/operations/monitoring.md)・[復旧](docs/operations/recovery.md)・撤去と翌日の請求確認までたどれます。
 - [機能索引と総合テスト設計書](docs/quality/test-design.md)から、21機能の詳細設計・品質仕様と、完成条件19項目の確認手順を探せます。
 - [PRの自動検証とローカルでの確認](docs/quality/project.md#9-pr-の自動検証とローカルでの確認)では、設計書の対応漏れやリンク切れを検出する手順を説明します。
 - [要件定義書](docs/requirements.md)に、機能、画面構成、完成条件をまとめています。

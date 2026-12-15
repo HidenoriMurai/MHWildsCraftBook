@@ -188,7 +188,9 @@ sequenceDiagram
 
 ### 設定の境界
 
-- [公開構成](tech-stack.md#1-システム構成)ではHTTPSの入口をNginxに限定する。Goは同じEC2内からの転送だけを受け付ける。RDSは非公開にし、アプリの接続元を限定する。通常利用のDB権限と、スキーマ変更・本人用アカウント管理の権限を分ける。
+- [開発・試験](development-environment.md#3-httpsと設定)ではプロジェクトごとにDBと認証情報を分ける。ローカルでもNginxでHTTPSを受け、許可する配信元にはブラウザから見たポートを含める。
+- [AWSでの一時公開](infrastructure.md#4-手動配置とhttps)ではHTTPSの入口をNginxに限定する。固定IPに対応した証明書と配信元を実演ごとに確認する。Goは同じEC2内からの転送だけを受け付ける。RDSは非公開にし、アプリの接続元を限定する。通常利用のDB権限と、スキーマ変更・本人用アカウント管理の権限を分ける。
+- 30日の有効期限は同じ環境での上限。実演の終了時には利用端末からログアウトし、撤去後の新しい環境にセッションを引き継がない。[DBを復元した場合](operations/recovery.md#dbの障害誤更新)も、公開再開前に全端末を失効させる。
 - Goの起動時に、実行環境、許可する配信元、DB接続に必要な設定、認証の制限値を検証する。必須設定の欠落や公開環境でのHTTPS不備があれば起動せず、設定名と原因区分だけを通知する。開発用の値に自動で切り替えない。
 - 接続情報や認証情報はサーバー側で管理し、Vueのビルド成果物、ソース、Git管理文書に含めない。開発・試験のデータと公開環境のデータを分ける。
 - セッション期限と登録日時はサーバーのUTCを基準とする。ブラウザでの表示時だけ利用端末の時刻に変換する。新着順は[DBの並べ替え規則](database.md#4-検索と並べ替え)を使う。
@@ -205,7 +207,7 @@ sequenceDiagram
 
 ログインID、パスワード、Cookie、ハッシュ、認証ヘッダー、個人情報、接続先の実値、検索語、入力本文、メモ、SQLの実値は残さない。クエリを含むURL、ヘッダー一式、生の例外文やリクエスト全体を出力しない。ブラウザのコンソール、プロキシ、監視への転送も対象にする。
 
-[OWASPのログ指針](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude)に沿って記録項目を限定し、公開前に[監視計画](operations/monitoring-template.md)で閲覧担当、保存期間、通知方法を確定する。
+[OWASPのログ指針](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude)に沿って記録項目を限定する。実演時の閲覧担当、保存期間、通知方法は[監視計画](operations/monitoring.md)に従う。
 
 ## 8. 実装後の確認項目
 
