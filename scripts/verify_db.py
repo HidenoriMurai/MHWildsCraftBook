@@ -2,6 +2,7 @@
 
 from app_db import TABLES, command, environments, initialize, query, start_app, tables, verify_initial, version
 from local_env import ROOT, SetupError, require, run
+from verify_auth import check_auth, check_privileges
 
 
 def check_schema(db):
@@ -60,17 +61,6 @@ def check_schema(db):
     print("9表・31列、8外部キー、全索引とCHECK制約を確認しました。")
 
 
-def check_privileges(db):
-    api = query(db, """JSON_ARRAY(TABLE_SCHEMA, TABLE_NAME, PRIVILEGE_TYPE) FROM information_schema.TABLE_PRIVILEGES
-                       WHERE GRANTEE=CONCAT(QUOTE('mhw_test_api'),'@',QUOTE('%'))""")
-    require(api == [["mhw_test", "categories", "SELECT"]], "APIの参照権限が不正です。")
-    roles = db.sql("""SELECT User FROM mysql.db WHERE User IN ('mhw_test_api','mhw_test_migrate')
-                      AND Select_priv='Y' AND Insert_priv='Y' AND Create_priv='Y' AND References_priv='Y'
-                      AND Delete_priv='Y' AND Grant_priv='N' AND Drop_priv='N'""")
-    require(roles == "mhw_test_migrate" and db.sql("""SELECT COUNT(*) FROM mysql.db
-            WHERE User='mhw_test_api'""") == "0", "DBごとの権限が不正です。")
-
-
 def must_fail(action, label):
     try:
         action()
@@ -84,7 +74,7 @@ def api_started(db):
     return run(["docker", "inspect", "--format", "{{.State.StartedAt}}", container], "API起動日時の確認")
 
 
-def check_changes(db):
+def check_constraints(db):
     require(db.name == "test", "試験専用の操作です。")
     for statement in [
         "INSERT INTO items(name) VALUES ('回復薬')",
@@ -99,6 +89,10 @@ def check_changes(db):
     require(db.sql("""SET SESSION information_schema_stats_expiry=0;
                       SELECT AUTO_INCREMENT FROM information_schema.TABLES
                       WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='recipes'""") == "13", "次の採番が不正です。")
+
+
+def check_changes(db):
+    require(db.name == "test", "試験専用の操作です。")
     uuid = db.identify()
     before = api_started(db)
     db.sql("UPDATE recipes SET memo='保持確認', version=version+1 WHERE id=1; DELETE FROM recipes WHERE id=2;")
@@ -155,6 +149,8 @@ def main():
             command(test)
             verify_initial(test)
             start_app(test)
+            check_constraints(test)
+            check_auth(test)
             check_changes(test)
         else:
             check_rollback(test)

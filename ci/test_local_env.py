@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -15,6 +16,19 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("local_env", ROOT / "scripts/local_env.py")
 local = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(local)
+
+
+def load_script(name):
+    module_spec = importlib.util.spec_from_file_location(name, ROOT / f"scripts/{name}.py")
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return module
+
+
+with patch.dict(sys.modules, {"local_env": local}):
+    app_db = sys.modules["app_db"] = load_script("app_db")
+    account = sys.modules["account"] = load_script("account")
+    auth = load_script("verify_auth")
 
 
 def settings_text(values):
@@ -127,6 +141,59 @@ class LocalEnvironmentTests(unittest.TestCase):
             self.assertIn(option, test["command"])
             self.assertNotIn(option, dev["command"])
 
+    def test_account_input_is_sent_by_pipe(self):
+        with patch.object(local.Environment, "compose", return_value=b"") as compose:
+            account.manage(self.test, "create", " 試験 ", " 仮入力 ")
+            args, kwargs = compose.call_args
+            self.assertEqual(args, ("run", "--rm", "--no-deps", "-T", "account", "create"))
+            self.assertEqual(json.loads(kwargs["data"]), {"loginId": " 試験 ", "password": " 仮入力 "})
+            compose.reset_mock()
+            for action, login, password in [("revoke-all", "", ""), ("create", "x" * 65, "x"),
+                                            ("create", "x", ""), ("unknown", "x", "")]:
+                with self.assertRaises(local.SetupError):
+                    account.manage(self.test, action, login, password)
+            compose.assert_not_called()
+
+    def test_auth_checks_require_a_fresh_test_database(self):
+        with patch.object(local.Environment, "identify") as identify, patch.object(local.Environment, "compose") as compose:
+            with self.assertRaises(local.SetupError):
+                auth.check_auth(self.dev)
+            identify.assert_not_called()
+            with patch.object(local.Environment, "sql", return_value="1"):
+                with self.assertRaises(local.SetupError):
+                    auth.check_auth(self.test)
+            compose.assert_not_called()
+
+    def test_auth_run_reports_development_db_interruption(self):
+        test = Mock()
+        test.name = "test"
+        test.compose.return_value = b""
+        test.identify.return_value = test.start.return_value
+        for after in (None, ("dev", b"later")):
+            with patch.object(auth, "environments", return_value=(self.dev, test)), \
+                    patch.object(auth, "dev_db_state", side_effect=[("dev", b"earlier"), after]), \
+                    patch.multiple(auth, initialize=Mock(), verify_initial=Mock(), check_privileges=Mock(),
+                                   start_app=Mock(), check_auth=Mock()), redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(local.SetupError, "開発DBの停止"):
+                    auth.main()
+
+    def test_auth_grants_require_expected_tables_version_and_role(self):
+        env = Mock(settings=self.test.settings)
+        fresh = app_db.TABLES | {"schema_migrations"}
+        for tables, version, role in [(set(), "2\t0", "1"), (fresh, "2\t1", "1"), (fresh, "2\t0", "0")]:
+            env.sql.reset_mock()
+            env.sql.return_value = role
+            with patch.object(app_db, "tables", return_value=tables), patch.object(app_db, "version", return_value=version):
+                with self.assertRaises(local.SetupError):
+                    app_db.enable_auth(env)
+            self.assertTrue(all("GRANT" not in call.args[0] for call in env.sql.call_args_list))
+        env.sql.return_value = "1"
+        with patch.object(app_db, "tables", return_value=fresh), patch.object(app_db, "version", return_value="2\t0"), \
+                redirect_stdout(io.StringIO()):
+            app_db.enable_auth(env)
+        self.assertEqual(env.sql.call_args.args[0], "GRANT SELECT ON `mhw_test`.`users` TO 'mhw_test_api'@'%'; "
+                         "GRANT SELECT, INSERT, DELETE ON `mhw_test`.`sessions` TO 'mhw_test_api'@'%';")
+
     def test_only_complete_stage_one_settings_can_be_upgraded(self):
         settings = self.dev.settings
         legacy = {k: v for k, v in settings.items() if k not in local.APP_FIELDS}
@@ -149,6 +216,10 @@ class LocalEnvironmentTests(unittest.TestCase):
             ("api", {"secrets": services["migrate"]["secrets"]}),
             ("api", {"ports": [{"published": "8080"}]}),
             ("migrate", {"environment": services["api"]["environment"]}),
+            ("account", {"environment": services["api"]["environment"]}),
+            ("account", {"networks": {"web": {}, "database": {}}}),
+            ("account", {"profiles": []}),
+            ("account", {"build": services["migrate"]["build"]}),
             ("nginx", {"ports": [{"published": "8443"}]}),
             ("nginx", {"secrets": services["db"]["secrets"]}),
         ):

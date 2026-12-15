@@ -5,6 +5,7 @@
   --color-ink: #20352c;
   --color-pine: #1c513d;
   --color-muted: #526358;
+  --color-danger: #9f3528;
   --font-serif: "Hiragino Mincho ProN", "Yu Mincho", serif;
 }
 
@@ -12,4 +13,17 @@ body {
   background-color: var(--color-paper);
   color: var(--color-ink);
   font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-pine);
+  outline-offset: 3px;
+}
+
+.primary {
+  @apply min-h-13 w-full rounded-lg bg-pine px-4 py-3 font-semibold text-white hover:bg-[#123c2c] disabled:cursor-wait disabled:opacity-75;
 }

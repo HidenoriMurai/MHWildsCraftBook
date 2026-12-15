@@ -9,6 +9,7 @@ import (
 func TestSettings(t *testing.T) {
 	env := map[string]string{
 		"APP_ENV": "test", "APP_ORIGIN": "https:" + "//nginx",
+		"LOGIN_FAILURE_LIMIT": "5", "LOGIN_WINDOW_MINUTES": "10", "LOGIN_BLOCK_MINUTES": "5",
 		"DB_HOST": "db", "DB_PORT": "3306", "DB_NAME": "mhw_test",
 		"DB_USER": "mhw_test_api", "DB_PASSWORD_FILE": "/run/secrets/api_password",
 	}
@@ -23,7 +24,7 @@ func TestSettings(t *testing.T) {
 		t.Fatal("valid API settings rejected")
 	}
 	for key, original := range env {
-		for _, value := range []string{"", "unexpected-value"} {
+		for _, value := range []string{"", "0", "-1", "65536", "unexpected-value"} {
 			env[key] = value
 			_, err := load("api", get, func(string) ([]byte, error) {
 				t.Fatal("invalid configuration reached file read")

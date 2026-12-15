@@ -76,6 +76,7 @@ APIのパスとJSONの形式は[API設計書](api.md)、Argon2idによるパス�
 | --- | --- | --- |
 | [Go](https://go.dev/doc/devel/release) | 1.27.5 | APIの処理を実装し、実行ファイルをEC2に配置する |
 | [Gin](https://github.com/gin-gonic/gin/releases/tag/v1.12.0) | 1.12.0 | APIのルーティング、認証の共通処理、JSONの入出力を扱う |
+| `golang.org/x/crypto/argon2` | v0.53.0 | 本人用パスワードの登録と照合にArgon2idを使う |
 | `database/sql` | Go標準ライブラリ | SQLの実行とトランザクションを管理する |
 | [go-sql-driver/mysql](https://github.com/go-sql-driver/mysql/releases/tag/v1.11.0) | 1.11.0 | `database/sql`からMySQLに接続する |
 | [golang-migrate](https://github.com/golang-migrate/migrate/releases/tag/v4.20.1) | 4.20.1 | SQLによるスキーマ変更の適用順と履歴を管理する |
