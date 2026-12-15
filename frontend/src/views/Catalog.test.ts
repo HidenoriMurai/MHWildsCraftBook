@@ -34,7 +34,7 @@ async function render(path = '/') {
   ]
   api.categories = vi.fn().mockResolvedValue([{ categoryId: 1, name: '回復' }])
   api.list = vi.fn(async (f: Filters = {}) => ({
-    totalCount: 2, favoriteCount: rows.filter(r => r.favorite).length,
+    totalCount: rows.length, favoriteCount: rows.filter(r => r.favorite).length,
     items: rows.filter(r => r.name.includes(f.q?.trim() ?? '') && (!f.favoritesOnly || r.favorite) &&
       (!f.materialId || r.recipeId === (f.materialId === 7 ? 1 : 2))).map(r => ({ ...r })),
   }))
@@ -135,6 +135,24 @@ it('星は確定後にだけ両画面に反映し、解除してもすべてに�
   expect(w.findAll('.star[aria-pressed=true]')).toHaveLength(0)
 })
 
+it.each(['/', '/recipes/1'])('マイリストで別の行の星を外しても001の選択と詳細を保つ（%s）', async path => {
+  const { w, click, rows, state, router } = await render()
+  rows.push({ ...rows[0], recipeId: 3, name: '解毒薬' })
+  rows.forEach(row => { row.favorite = true })
+  await click('fieldset [aria-pressed=false]')
+  if (path !== '/') await click('.entry')
+  const star = 'ol li:last-child .star'
+  w.get<HTMLButtonElement>(star).element.focus()
+  await click(star)
+  expect(w.findAll('.entry')).toHaveLength(2)
+  expect(state.selected).toBe(1)
+  expect(state.position).toBe(0)
+  expect(router.currentRoute.value.path).toBe(path)
+  expect(w.get('.entry[aria-current=true]').text()).toContain('No. 001')
+  expect(w.get('.detail').text()).toContain('No. 001')
+  expect(document.activeElement).toBe(w.get('.entry[aria-current=true]').element)
+})
+
 it.each(['SAVE_OUTCOME_UNKNOWN', 'VERSION_CONFLICT'])('星の%s後は再送せず詳細で現在値を確認', async code => {
   const { w, api, rows, click } = await render()
   api.favorite = vi.fn().mockRejectedValue(new ApiError(code, '保存結果を確認'))
@@ -166,6 +184,35 @@ it('002→回復薬→検索対象外の001→薬草から1段ずつ元の検索
   expect(state.filters.q).toBe('グレート')
   expect(state.selected).toBe(2)
   expect(w.findAll('.entry')).toHaveLength(1)
+})
+
+it('検索対象外の001を読み込み中に2列にしても一覧の002で上書きしない', async () => {
+  const media = Object.assign(new EventTarget(), { matches: false })
+  vi.stubGlobal('matchMedia', () => media)
+  const { w, api, click, router, state } = await render()
+  await w.get('#book-search').setValue('グレート')
+  await flushPromises()
+  await click('.entry')
+  await click('#ingredient-2')
+  const getDetail = api.detail
+  let finish!: () => void
+  const pending = new Promise<void>(resolve => { finish = resolve })
+  api.detail = vi.fn(async (id: number) => {
+    if (id === 1) await pending
+    return getDetail(id)
+  })
+  await click('#method-1')
+  expect(api.detail).toHaveBeenCalledExactlyOnceWith(1)
+  expect(state.selected).toBe(2)
+  media.matches = true
+  media.dispatchEvent(new Event('change'))
+  await flushPromises()
+  finish()
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/recipes/1')
+  expect(w.get('.detail').text()).toContain('No. 001')
+  expect(api.detail).toHaveBeenCalledExactlyOnceWith(1)
+  expect(w.get('.entry').text()).toContain('No. 002')
 })
 
 it('作り方が複数ある場合は配合で選択し、消失した候補を再取得する', async () => {

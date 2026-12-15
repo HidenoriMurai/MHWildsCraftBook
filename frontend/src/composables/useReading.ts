@@ -35,6 +35,7 @@ export function useReading<Row, Detail>(shelf: Shelf<Row, Detail>) {
   const list = useTemplateRef<HTMLElement>('list')
   const heading = useTemplateRef<HTMLElement>('heading')
   const requested = computed(() => route.params.id === undefined ? undefined : Number(route.params.id))
+  const explicitId = computed(() => requested.value ?? shelf.editing?.())
   const showList = computed(() => wide.value || requested.value === undefined)
   const showDetail = computed(() => requested.value !== undefined || (wide.value && cursor.selected !== undefined))
   const caller = computed(() => {
@@ -133,7 +134,7 @@ export function useReading<Row, Detail>(shelf: Shelf<Row, Detail>) {
   async function reload(focus = false) {
     const token = ++order
     ++detailOrder
-    const id = requested.value ?? shelf.editing?.()
+    const id = explicitId.value
     listError.value = detailError.value = ''
     removed.value = false
     loading.value = true
@@ -180,8 +181,13 @@ export function useReading<Row, Detail>(shelf: Shelf<Row, Detail>) {
     const viewing = showDetail.value && requested.value === undefined && cursor.selected
     wide.value = media.matches
     if (!wide.value && viewing) void router.replace(shelf.path(viewing))
-    else if (wide.value && cursor.selected && !detail.value && !detailError.value && !loading.value) void loadDetail(cursor.selected)
-    else if (wide.value) void nextTick(() => restore(false))
+    else if (wide.value) {
+      // reload already requests an explicit detail at either width, even outside the list.
+      if (explicitId.value === undefined && cursor.selected && !loading.value && !listError.value && !detail.value && !detailError.value) {
+        void loadDetail(cursor.selected)
+      }
+      void nextTick(() => restore(false))
+    }
   }
   media.addEventListener('change', resize)
   watch(requested, id => {

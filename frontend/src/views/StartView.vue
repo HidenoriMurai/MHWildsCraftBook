@@ -85,12 +85,7 @@ async function toggle(row: Favorite) {
     if (detail.value?.recipeId === id) detail.value = { ...detail.value, ...saved }
     state.notice = 'No. ' + numberLabel(id) + (saved.favorite ? ' をマイリストに登録しました。' : ' のお気に入りを解除しました。')
     remember()
-    if (!saved.favorite && filters.favoritesOnly && (target.value === id || !fromDetail)) {
-      const position = rows.value.findIndex(r => r.recipeId === id)
-      if (position >= 0) {
-        state.selected = id
-        state.position = position
-      }
+    if (!saved.favorite && filters.favoritesOnly && target.value === id) {
       restoreStar = false
       index()
     } else {
@@ -106,7 +101,10 @@ async function toggle(row: Favorite) {
     if (restoreStar) {
       await nextTick()
       const star = fromDetail ? document.querySelector<HTMLElement>('article .star') : source as HTMLElement
-      if (active && document.activeElement === document.body) star?.focus({ preventScroll: true })
+      if (active && document.activeElement === document.body) {
+        const next = star?.isConnected ? star : document.querySelector<HTMLElement>('.entry[aria-current=true]')
+        next?.focus({ preventScroll: true })
+      }
     }
   }
 }
