@@ -12,6 +12,8 @@ type Formula map[uint32]uint32
 
 // The repository binds these operations to one context and one transaction.
 type RecipeTx interface {
+	MaterialTx
+	WriteFavorite(uint32, uint32, bool) error
 	ProductID(uint32) (uint32, error)
 	LockItem(uint32) (model.Item, error)
 	LockRecipe(uint32) (model.Recipe, error)

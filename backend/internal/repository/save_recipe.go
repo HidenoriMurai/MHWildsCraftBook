@@ -54,8 +54,8 @@ func (t recipeTx) LockItem(id uint32) (model.Item, error) {
 
 func (t recipeTx) LockRecipe(id uint32) (model.Recipe, error) {
 	row := model.Recipe{ID: id}
-	err := t.tx.QueryRowContext(t.ctx, `SELECT product_id,version,output_quantity,memo
-		FROM recipes WHERE id=? FOR UPDATE`, id).Scan(&row.Product.ID, &row.Version, &row.Output, &row.Memo)
+	err := t.tx.QueryRowContext(t.ctx, `SELECT product_id,version,output_quantity,memo,is_favorite
+		FROM recipes WHERE id=? FOR UPDATE`, id).Scan(&row.Product.ID, &row.Version, &row.Output, &row.Memo, &row.Favorite)
 	return row, missing(err)
 }
 

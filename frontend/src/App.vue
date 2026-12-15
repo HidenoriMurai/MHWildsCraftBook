@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, provide, watch } from 'vue'
+import { computed, inject, nextTick, provide, watch } from 'vue'
 import { RouterView, routerKey } from 'vue-router'
 import { bookKey, createBook } from './composables/book'
 import { useSession } from './composables/useSession'
@@ -12,6 +12,19 @@ const { phase, message, check, login, logout, expire } = useSession(() => {
 })
 const book = createBook(expire)
 provide(bookKey, book)
+const current = computed(() => router?.currentRoute.value.path ?? '/')
+const home = computed(() => current.value.startsWith('/materials') ? '/materials' : '/')
+const form = computed(() => /\/(new|edit)$/.test(current.value))
+async function navigate(path: string, focus = false) {
+  await router?.push(path)
+  if (current.value !== path) return
+  book.state.trail = []
+  book.state.notice = ''
+  if (focus) {
+    await nextTick()
+    document.getElementById('book-search')?.focus()
+  }
+}
 watch(phase, value => {
   if (value !== 'active') book.api.invalidate()
 }, { flush: 'sync' })
@@ -25,6 +38,11 @@ watch(phase, value => {
           <img class="rounded-full bg-paper p-1" src="./assets/crest.svg" alt="" width="36" height="36" />
           <span class="hidden sm:inline">MHWildsCraftBook</span><span class="sm:hidden">調合図鑑</span>
         </span>
+        <nav v-if="router" aria-label="図鑑" class="book-nav" :class="{ editing: form }">
+          <button :aria-current="home === '/' ? 'page' : undefined" @click="navigate('/')">レシピ</button>
+          <button :aria-current="home === '/materials' ? 'page' : undefined" @click="navigate('/materials')">素材</button>
+          <button class="lg:hidden" @click="navigate(home, true)">検索</button>
+        </nav>
         <button type="button" class="min-h-11 rounded-lg px-3 font-semibold text-white hover:bg-white/10 focus-visible:outline-white" @click="logout">
           ログアウト
         </button>
@@ -47,7 +65,7 @@ watch(phase, value => {
         class="w-full max-w-[472px] rounded-2xl border border-[#d6dbce] bg-[#fffdf7] px-6 py-7 shadow-[0_6px_0_#14261a0f] lg:px-10 lg:py-12"
         aria-labelledby="session-title"
       >
-        <p v-if="book.state.draft" class="notice mb-4" role="status">このタブで再ログインすると入力を復元できます。再読み込みやタブを閉じると入力は消えます。</p>
+        <p v-if="book.state.draft || book.state.materialDraft" class="notice mb-4" role="status">このタブで再ログインすると入力を復元できます。再読み込みやタブを閉じると入力は消えます。</p>
         <LoginView
           v-if="phase === 'anonymous' || phase === 'signing-in'"
           :pending="phase === 'signing-in'"

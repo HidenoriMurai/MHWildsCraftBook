@@ -235,8 +235,8 @@ class LocalEnvironmentTests(unittest.TestCase):
             app_db.enable_recipes(env)
         sql = env.sql.call_args.args[0]
         self.assertEqual(sql.count("GRANT "), 6)
-        self.assertIn("GRANT SELECT ON `mhw_test`.`material_sources`", sql)
-        self.assertIn("GRANT SELECT, INSERT ON `mhw_test`.`materials`", sql)
+        self.assertIn("GRANT SELECT, INSERT, UPDATE, DELETE ON `mhw_test`.`material_sources`", sql)
+        self.assertIn("GRANT SELECT, INSERT, DELETE ON `mhw_test`.`materials`", sql)
         self.assertNotIn(".*", sql)
         self.assertNotIn("mhw_dev", sql)
 

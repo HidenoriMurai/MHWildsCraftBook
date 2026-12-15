@@ -1,78 +1,137 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ApiError, detailPath, numberLabel, reason, type Category, type Detail, type Row } from '../api/recipes'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { ApiError, detailPath, materialPath, numberLabel, reason, type Category, type Favorite } from '../api/recipes'
 import { useBook } from '../composables/book'
+import { useReading } from '../composables/useReading'
 import ItemIcon from '../components/ItemIcon.vue'
 import DeleteRecipe from '../components/DeleteRecipe.vue'
+import FavoriteButton from '../components/FavoriteButton.vue'
+import MaterialPicker from '../components/MaterialPicker.vue'
 import RecipeDetail from '../components/RecipeDetail.vue'
 
 const { state, api } = useBook()
-const route = useRoute()
-const router = useRouter()
-const media = window.matchMedia('(min-width: 1024px)')
-const wide = ref(media.matches)
-const rows = ref<Row[]>([])
+const filters = state.filters
 const categories = ref<Category[]>([])
-const detail = ref<Detail>()
-const listError = ref('')
-const detailError = ref('')
-const removed = ref(false)
-const loading = ref(true)
-const list = useTemplateRef<HTMLElement>('list')
-const heading = useTemplateRef<HTMLElement>('heading')
-const requested = computed(() => route.params.id ? Number(route.params.id) : undefined)
-const showList = computed(() => wide.value || requested.value === undefined)
-const showDetail = computed(() => requested.value !== undefined || (wide.value && state.selected !== undefined))
 const category = (id: number | null) => categories.value.find(v => v.categoryId === id)?.name ?? ''
 const deleting = ref(false)
 const deleteError = ref('')
 const needsRefresh = ref(false)
-onBeforeRouteLeave(() => {
-  if (deleting.value && state.checkDeletion) return false
-  remember()
+const starring = ref(false)
+const starError = ref('')
+const pickerKey = ref(0)
+let active = true
+onUnmounted(() => { active = false })
+// A shared name may have changed while the recipe index was closed.
+if (filters.materialId) {
+  const id = filters.materialId
+  void api.material(id).then(item => {
+    if (active && filters.materialId === id) state.materialName = item.name
+  }).catch((e: unknown) => {
+    if (active && filters.materialId === id && e instanceof ApiError && e.code === 'NOT_FOUND') {
+      filters.materialId = undefined
+      state.materialName = ''
+    }
+  })
+}
+const busy = () => (deleting.value && !!state.checkDeletion) || (starring.value && !!state.checkFavorite)
+const { showList, showDetail, requested, caller, rows, detail, loading, listError, detailError, removed, total, favorites,
+  remember, open, follow, back, loadDetail, reload, filter, index } = useReading({
+  cursor: state, home: '/', path: detailPath, key: row => row.recipeId, busy,
+  async list() {
+    const [groups, result] = await Promise.all([
+      categories.value.length ? categories.value : api.categories(), api.list({ ...filters }),
+    ])
+    categories.value = groups
+    return result
+  },
+  detail: api.detail, missing: 'この作り方は削除されました。',
 })
-onBeforeRouteUpdate(() => !deleting.value)
-let generation = 0
-let detailOrder = 0
+const target = computed(() => requested.value ?? state.selected)
+watch(target, () => {
+  deleteError.value = ''
+  needsRefresh.value = false
+})
+const empty = computed(() => {
+  if (!total.value) return 'レシピがありません。'
+  if (filters.favoritesOnly && !favorites.value) return 'お気に入りがありません。星を押すとマイリストに登録できます。'
+  return '条件に合うレシピがありません。'
+})
+watch(filters, filter)
+function clear() {
+  pickerKey.value++
+  filters.q = ''
+  filters.materialId = filters.categoryId = undefined
+  state.materialName = ''
+}
+function ingredient(id: number) {
+  if (detail.value) void follow(materialPath(id), 'No. ' + numberLabel(detail.value.recipeId) + ' ' + detail.value.product.name, 'ingredient-' + id)
+}
 
-function remember() {
-  if (!showList.value) return
-  state.listTop = wide.value ? list.value?.scrollTop ?? 0 : window.scrollY
-}
-function restore(focus: boolean) {
-  if (!showList.value) return
-  const target = list.value?.querySelector<HTMLElement>('[aria-current="true"]') ?? heading.value
-  if (wide.value && list.value) list.value.scrollTop = state.listTop
-  else window.scrollTo(0, state.listTop)
-  if (focus) {
-    target?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: 'nearest' })
-  }
-}
-function open(row: Row) {
-  remember()
-  state.notice = ''
-  state.selected = row.recipeId
-  state.position = rows.value.indexOf(row)
-  if (requested.value !== row.recipeId) void router.push(detailPath(row.recipeId))
-}
-async function loadDetail(id: number) {
-  const order = ++detailOrder
-  detailError.value = ''
-  removed.value = false
-  detail.value = undefined
+async function toggle(row: Favorite) {
+  if (starring.value || state.checkFavorite || deleting.value) return
+  starring.value = true
+  starError.value = state.notice = ''
+  const id = row.recipeId
+  const source = document.activeElement
+  const fromDetail = source?.matches('article .star')
+  let restoreStar = !!source?.matches('.star')
+  state.checkFavorite = { id, desired: !row.favorite }
   try {
-    const result = await api.detail(id)
-    if (order !== detailOrder) return
-    detail.value = result
-    state.saved = undefined
-    if (!wide.value) window.scrollTo(0, 0)
-  } catch (error) {
-    if (order !== detailOrder) return
-    removed.value = error instanceof ApiError && error.code === 'NOT_FOUND'
-    detailError.value = removed.value ? 'この作り方は削除されました。' : reason(error)
+    const saved = await api.favorite(row)
+    if (state.checkFavorite?.id !== id) return
+    state.checkFavorite = undefined
+    const current = rows.value.find(r => r.recipeId === id)
+    if (current) Object.assign(current, saved)
+    if (detail.value?.recipeId === id) detail.value = { ...detail.value, ...saved }
+    state.notice = 'No. ' + numberLabel(id) + (saved.favorite ? ' をマイリストに登録しました。' : ' のお気に入りを解除しました。')
+    remember()
+    if (!saved.favorite && filters.favoritesOnly && target.value === id) {
+      restoreStar = false
+      index()
+    } else {
+      await reload()
+    }
+  } catch (e) {
+    if (state.checkFavorite?.id !== id) return
+    const code = e instanceof ApiError ? e.code : 'SAVE_OUTCOME_UNKNOWN'
+    if (!['VERSION_CONFLICT', 'NOT_FOUND', 'SAVE_OUTCOME_UNKNOWN'].includes(code)) state.checkFavorite = undefined
+    starError.value = reason(e)
+  } finally {
+    starring.value = false
+    if (restoreStar) {
+      await nextTick()
+      const star = fromDetail ? document.querySelector<HTMLElement>('article .star') : source as HTMLElement
+      if (active && document.activeElement === document.body) {
+        const next = star?.isConnected ? star : document.querySelector<HTMLElement>('.entry[aria-current=true]')
+        next?.focus({ preventScroll: true })
+      }
+    }
   }
+}
+
+async function checkFavorite() {
+  const check = state.checkFavorite
+  if (!check || starring.value) return
+  starring.value = true
+  try {
+    const current = await api.detail(check.id)
+    if (state.checkFavorite !== check) return
+    state.notice = 'No. ' + numberLabel(check.id) + (check.desired ? ' の登録' : ' の解除') + 'をリクエストしました。現在は' +
+      (current.favorite ? '★ 登録済み' : '☆ 未登録') + 'です。'
+  } catch (e) {
+    if (state.checkFavorite !== check) return
+    if (!(e instanceof ApiError) || e.code !== 'NOT_FOUND') {
+      starError.value = reason(e)
+      return
+    }
+    state.notice = 'この作り方は削除されました。'
+  } finally {
+    starring.value = false
+  }
+  state.checkFavorite = undefined
+  starError.value = ''
+  if (target.value === check.id && filters.favoritesOnly) index()
+  else void reload()
 }
 
 async function remove() {
@@ -86,9 +145,7 @@ async function remove() {
     if (state.checkDeletion !== r.recipeId) return
     state.checkDeletion = undefined
     state.notice = 'No. ' + numberLabel(r.recipeId) + ' を削除しました。'
-    deleting.value = false
-    if (requested.value === undefined) await reload()
-    else await router.replace('/')
+    index()
   } catch (error) {
     if (state.checkDeletion !== r.recipeId) return
     const code = error instanceof ApiError ? error.code : 'SAVE_OUTCOME_UNKNOWN'
@@ -99,114 +156,115 @@ async function remove() {
     deleting.value = false
   }
 }
-
-async function reload() {
-  const token = ++generation
-  deleteError.value = ''
-  needsRefresh.value = false
-  ++detailOrder
-  const id = requested.value
-  const focus = id === undefined && state.selected !== undefined
-  listError.value = detailError.value = ''
-  loading.value = true
-  detail.value = undefined
-  try {
-    const [groups, result] = await Promise.all([api.categories(), api.list()])
-    if (token !== generation) return
-    categories.value = groups
-    rows.value = result.items
-    if (state.checkDeletion && !deleting.value) {
-      const target = state.checkDeletion
-      const exists = result.items.some(r => r.recipeId === target)
-      state.notice = 'No. ' + numberLabel(target) + (exists ? ' は現在も一覧にあります。' : ' は削除されています。')
-      state.checkDeletion = undefined
-      if (target === id && !exists) {
-        await router.replace('/')
+async function checkDeletion() {
+  if (deleting.value) return
+  const id = state.checkDeletion
+  if (id) {
+    deleting.value = true
+    try {
+      await api.detail(id)
+      if (state.checkDeletion !== id) return
+      state.notice = 'No. ' + numberLabel(id) + ' は現在も登録されています。'
+    } catch (e) {
+      if (state.checkDeletion !== id) return
+      if (!(e instanceof ApiError) || e.code !== 'NOT_FOUND') {
+        deleteError.value = reason(e)
         return
       }
+      state.notice = 'No. ' + numberLabel(id) + ' は削除されています。'
+    } finally {
+      deleting.value = false
     }
-    const previous = rows.value.findIndex(r => r.recipeId === (id ?? state.selected))
-    state.position = previous >= 0 ? previous : Math.max(0, Math.min(state.position, rows.value.length - 1))
-    state.selected = rows.value[state.position]?.recipeId
-    loading.value = false
-    removed.value = id !== undefined && previous < 0
-    if (removed.value) {
-      detailError.value = 'この作り方は削除されました。'
-    } else if (showDetail.value && state.selected) {
-      void loadDetail(state.selected)
-    }
-    await nextTick()
-    if (generation === token) restore(focus)
-  } catch (error) {
-    if (token !== generation) return
-    loading.value = false
-    listError.value = reason(error)
+    state.checkDeletion = undefined
   }
+  needsRefresh.value = false
+  deleteError.value = ''
+  index()
 }
-function resize() {
-  const viewing = showDetail.value && requested.value === undefined && state.selected
-  wide.value = media.matches
-  if (!wide.value && viewing) void router.replace(detailPath(viewing))
-  else if (wide.value && state.selected && !detail.value && !removed.value && !loading.value) void loadDetail(state.selected)
-}
-media.addEventListener('change', resize)
-watch(requested, reload, { immediate: true })
-onUnmounted(() => {
-  generation++
-  detailOrder++
-  media.removeEventListener('change', resize)
-})
 </script>
 
 <template>
   <main class="book">
     <p v-if="state.notice" role="status" class="notice mb-4">{{ state.notice }}</p>
-    <p v-if="listError" class="sheet" role="alert">{{ listError }} <button class="btn" @click="reload">再読み込み</button></p>
-    <p v-else-if="loading && !rows.length" role="status">レシピを読み込んでいます…</p>
-    <div v-else class="reading">
-      <section v-show="showList">
-        <div class="mb-4 flex items-center justify-between gap-2">
+    <p v-if="starError || (state.checkFavorite && !starring)" class="notice mb-4" role="alert">
+      {{ starError }}
+      <template v-if="state.checkFavorite">
+        No. {{ numberLabel(state.checkFavorite.id) }} の{{ state.checkFavorite.desired ? '登録' : '解除' }}結果を確認してください。
+        <button class="btn" :disabled="starring" @click="checkFavorite">最新の星を確認</button>
+      </template>
+    </p>
+    <p v-if="state.checkDeletion && !deleting && !needsRefresh" class="notice mb-4" role="alert">
+      {{ deleteError || '削除結果を確認してください。' }} <button class="btn" @click="checkDeletion">最新の状態を確認</button>
+    </p>
+    <div class="reading">
+      <section v-show="showList" class="min-w-0">
+        <div class="mb-3 flex items-center justify-between gap-2">
           <h1 ref="heading" tabindex="-1">レシピ一覧</h1>
           <RouterLink class="btn solid" to="/recipes/new" @click="remember">
             <span aria-hidden="true" class="text-xl">＋</span><span>登録</span>
           </RouterLink>
         </div>
-        <div class="mb-3 flex items-center justify-between text-sm text-muted">
-          <span role="status">{{ loading ? '読込中…' : '全 ' + rows.length + ' 件' }}</span>
-          <span>レシピ番号順</span>
+        <fieldset class="editor mb-2 grid min-w-0 gap-1" :disabled="starring || deleting">
+          <div class="mb-1 grid grid-cols-2 gap-1 rounded-xl bg-pine/10 p-1">
+            <button class="min-h-11 rounded-lg font-bold" :aria-pressed="!filters.favoritesOnly" @click="filters.favoritesOnly = false">すべて</button>
+            <button class="min-h-11 rounded-lg font-bold" :aria-pressed="!!filters.favoritesOnly" @click="filters.favoritesOnly = true">
+              ★ マイリスト<span v-if="!loading && !listError" aria-hidden="true" class="ml-1 text-sm tabular-nums">({{ favorites }})</span>
+            </button>
+          </div>
+          <input id="book-search" v-model="filters.q" type="search" aria-label="完成品名で検索" placeholder="完成品名で検索" autocomplete="off" />
+          <div class="grid grid-cols-2 gap-2">
+            <MaterialPicker :key="pickerKey" />
+            <select v-model="filters.categoryId" aria-label="カテゴリ">
+              <option :value="undefined">全カテゴリ</option>
+              <option v-for="c in categories" :key="c.categoryId" :value="c.categoryId">{{ c.name }}</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-sm text-muted">
+            <span role="status">{{ loading ? '検索中…' : listError ? '' : rows.length + ' 件' }}</span>
+            <button class="min-h-11 px-1 font-bold text-pine underline" @click="clear">条件クリア</button>
+            <div><select v-model="filters.sort" aria-label="並べ替え">
+              <option value="number">番号順</option><option value="newest">新着順</option>
+            </select></div>
+          </div>
+        </fieldset>
+        <p v-if="listError" class="sheet" role="alert">{{ listError }} <button class="btn" @click="reload()">再読み込み</button></p>
+        <div v-else-if="!loading && !rows.length" class="sheet" role="status">
+          <p>{{ empty }}</p>
+          <RouterLink v-if="!total" class="btn mt-3" to="/recipes/new">レシピを登録</RouterLink>
         </div>
-        <div v-if="!rows.length" class="sheet">
-          <p>レシピがありません。</p>
-          <RouterLink class="btn mt-3" to="/recipes/new">レシピを登録</RouterLink>
-        </div>
-        <ol ref="list" class="space-y-2 lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto lg:p-1">
-          <li v-for="row in rows" :key="row.recipeId">
-            <button class="entry" :aria-current="state.selected === row.recipeId" @click="open(row)">
+        <ol ref="list" class="space-y-2 lg:max-h-[max(15rem,calc(100dvh-26rem))] lg:overflow-y-auto lg:p-1" :aria-busy="loading">
+          <li v-for="row in rows" :key="row.recipeId" class="relative">
+            <button class="entry" :aria-current="target === row.recipeId" :disabled="starring || loading" @click="open(row)">
               <ItemIcon :name="row.name" :category="row.categoryId" />
-              <span class="min-w-0 grow">
+              <span class="min-w-0 grow pr-12">
                 <span class="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
                   No. {{ numberLabel(row.recipeId) }}
                   <span class="badge" :data-category="row.categoryId">{{ category(row.categoryId) }}</span>
                 </span>
                 <strong class="mt-1 block text-[17px]">{{ row.name }}</strong>
               </span>
-              <span class="star" role="img" :aria-label="row.favorite ? 'お気に入り' : '星なし'">{{ row.favorite ? '★' : '☆' }}</span>
-              <span class="text-2xl text-muted lg:hidden" aria-hidden="true">›</span>
             </button>
+            <FavoriteButton class="absolute top-1/2 right-2 -translate-y-1/2" :value="row" :name="row.name"
+              :pending="starring || !!state.checkFavorite || loading || deleting" @click="toggle(row)" />
           </li>
         </ol>
       </section>
       <section v-if="showDetail" class="min-w-0">
-        <RouterLink to="/" class="btn mb-4 lg:hidden">← 一覧へ戻る</RouterLink>
+        <button v-if="caller || requested !== undefined" class="btn mb-4" :disabled="starring" @click="back">
+          ← {{ caller?.label ?? '一覧' }}へ戻る
+        </button>
         <div v-if="detailError" class="sheet" role="alert">
           <p>{{ !removed && state.saved && state.saved === requested ? '保存しました。詳細を読み込めませんでした。' : detailError }}</p>
-          <button v-if="state.selected && !removed" class="btn mt-3" @click="loadDetail(state.selected)">詳細を再読み込み</button>
-          <button v-else class="btn mt-3" @click="requested === undefined ? reload() : router.replace('/')">一覧を更新</button>
+          <button v-if="target !== undefined && !removed" class="btn mt-3" @click="loadDetail(target)">詳細を再読み込み</button>
+          <button v-else class="btn mt-3" @click="index()">一覧を更新</button>
         </div>
-        <p v-else-if="!detail" role="status">詳細を読み込んでいます…</p>
-        <RecipeDetail v-else :recipe="detail" :category="category(detail.product.categoryId)">
-          <DeleteRecipe :recipe="detail" :pending="deleting" :failure="deleteError" :refresh="needsRefresh"
-            @confirm="remove" @reload="reload" />
+        <p v-else-if="!detail && !listError" role="status">詳細を読み込んでいます…</p>
+        <RecipeDetail v-else-if="detail" :recipe="detail" :category="category(detail.product.categoryId)" @material="ingredient">
+          <template #favorite>
+            <FavoriteButton :value="detail" :name="detail.product.name" :pending="starring || !!state.checkFavorite || deleting" @click="toggle(detail)" />
+          </template>
+          <DeleteRecipe :recipe="detail" :pending="deleting || starring || !!state.checkDeletion && !needsRefresh" :failure="deleteError"
+            :refresh="needsRefresh" @confirm="remove" @reload="checkDeletion" />
         </RecipeDetail>
       </section>
     </div>

@@ -68,8 +68,34 @@ func (httpTx) WriteRecipe(row model.Recipe) (uint32, error) {
 func (httpTx) ReplaceLines(uint32, service.Formula) error { return nil }
 func (httpTx) DeleteRecipe(uint32, uint32) error          { return nil }
 
-func (httpBook) Recipes(_ context.Context, q string) (model.RecipeList, error) {
-	return model.RecipeList{Items: []model.RecipeRow{{Name: q}}}, nil
+func (httpTx) WriteFavorite(uint32, uint32, bool) error { return nil }
+func (httpTx) MaterialUsed(uint32) (bool, error)        { return true, nil }
+func (httpTx) DeleteSource(uint32, uint32) error        { return nil }
+func (httpTx) Source(id, key uint32) (model.Source, error) {
+	if id != 7 || key != 9 {
+		return model.Source{}, model.ErrNotFound
+	}
+	note := "購入"
+	return model.Source{ID: key, Note: &note}, nil
+}
+func (httpTx) WriteSource(_ uint32, s model.Source) (uint32, error) {
+	if s.ID == 0 {
+		return 10, nil
+	}
+	return s.ID, nil
+}
+func (httpBook) Materials(_ context.Context, q string) (model.MaterialList, error) {
+	return model.MaterialList{Total: 17, Items: []model.MaterialRow{{MaterialRef: model.MaterialRef{Name: q}}}}, nil
+}
+func (httpBook) Material(_ context.Context, id uint32) (model.Material, error) {
+	if id != 7 {
+		return model.Material{}, model.ErrNotFound
+	}
+	return model.Material{UsedByCount: 1, Recipes: []model.Method{}}, nil
+}
+
+func (httpBook) Recipes(_ context.Context, f model.RecipeFilter) (model.RecipeList, error) {
+	return model.RecipeList{Items: []model.RecipeRow{{Name: f.Query, Favorite: f.FavoritesOnly}}}, nil
 }
 
 func TestRecipeHTTP(t *testing.T) {
@@ -110,6 +136,48 @@ func TestRecipeHTTP(t *testing.T) {
 		call(method, path, "", false, 401, "SESSION_REQUIRED")
 	}
 	call("GET", "/categories", "", true, 200, "categoryId")
+	for _, r := range []string{"GET /materials", "GET /materials/7", "PATCH /materials/7", "DELETE /materials/7",
+		"POST /materials/7/sources", "PUT /materials/7/sources/9", "DELETE /materials/7/sources/9", "PUT /recipes/1/favorite"} {
+		method, path, _ := strings.Cut(r, " ")
+		call(method, path, "", false, 401, "SESSION_REQUIRED")
+	}
+	call("GET", "/recipes?materialId=7&categoryId=5&favoritesOnly=true&sort=newest", "", true, 200, `"favorite":true`)
+	for _, q := range []string{"sort=old", "sort=", "categoryId=0", "categoryId=6", "materialId=4294967296"} {
+		call("GET", "/recipes?"+q, "", true, 422, "VALIDATION_ERROR")
+	}
+	for _, q := range []string{"categoryId=x", "sort=number&sort=newest", "favoritesOnly=1", "materialId=1.5"} {
+		call("GET", "/recipes?"+q, "", true, 400, "INVALID_REQUEST")
+	}
+	call("PUT", "/recipes/1/favorite", `{"recipeVersion":1,"favorite":true}`, true, 200, `"recipeVersion":2`)
+	call("PUT", "/recipes/1/favorite", `{"recipeVersion":1,"favorite":false}`, true, 200, `"recipeVersion":1`)
+	call("PUT", "/recipes/1/favorite", `{"recipeVersion":2,"favorite":false}`, true, 409, "VERSION_CONFLICT")
+	call("PUT", "/recipes/1/favorite", `{"recipeVersion":1}`, true, 422, "favorite")
+	call("PUT", "/recipes/1/favorite", `{"recipeVersion":1,"favorite":null}`, true, 400, "INVALID_REQUEST")
+	call("GET", "/materials?q=%20leaf%20", "", true, 200, `"name":"leaf"`)
+	call("GET", "/materials/7", "", true, 200, `"recipes":[]`)
+	call("GET", "/materials/8", "", true, 404, "NOT_FOUND")
+	call("PATCH", "/materials/7", `{"itemVersion":1,"name":"  薬草  "}`, true, 200, `"itemVersion":1`)
+	call("PATCH", "/materials/7", `{"itemVersion":1,"name":"薬草・改"}`, true, 200, `"itemVersion":2`)
+	call("PATCH", "/materials/7", `{"itemVersion":1,"name":"　"}`, true, 422, "name")
+	call("PATCH", "/materials/2", `{"itemVersion":2,"name":"回復"}`, true, 404, "NOT_FOUND")
+	call("DELETE", "/materials/7?itemVersion=1", "", true, 409, "MATERIAL_IN_USE")
+	call("DELETE", "/materials/7", "", true, 422, "itemVersion")
+	const src = "/materials/7/sources"
+	call("POST", src, `{"itemVersion":1,"note":"購入","areaNo":null}`, true, 201, `"sourceId":10`)
+	call("POST", src, `{"itemVersion":1,"areaNo":0,"fieldName":null}`, true, 201, `"areaNo":0`)
+	call("POST", src, `{"itemVersion":1,"areaNo":65535}`, true, 201, `"areaNo":65535`)
+	for _, area := range []string{"-1", "65536", "4294967296"} {
+		call("POST", src, `{"itemVersion":1,"areaNo":`+area+`}`, true, 422, "areaNo")
+	}
+	for _, bad := range []string{`{"areaNo":0.1}`, `{"note":"a","note":"b"}`, `{"name":"other"}`} {
+		call("POST", src, bad, true, 400, "INVALID_REQUEST")
+	}
+	call("PUT", src+"/9", `{"itemVersion":1,"note":"購入"}`, true, 200, `"itemVersion":1`)
+	call("PUT", src+"/9", `{"itemVersion":1,"areaNo":0}`, true, 200, `"note":null`)
+	call("PUT", src+"/8", `{"itemVersion":2,"note":"購入"}`, true, 404, "NOT_FOUND")
+	call("DELETE", src+"/9?itemVersion=1", "", true, 204, "")
+	call("DELETE", src+"/8?itemVersion=1", "", true, 404, "NOT_FOUND")
+	call("DELETE", src+"/9?itemVersion=2", "", true, 409, "VERSION_CONFLICT")
 	call("GET", "/items?q=%20leaf%20", "", true, 200, "leaf")
 	call("GET", "/items?unexpected=1", "", true, 400, "INVALID_REQUEST")
 	call("GET", "/recipes/0", "", true, 422, "id")

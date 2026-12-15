@@ -1,6 +1,6 @@
 # MHWildsCraftBook 開発環境設計書
 
-**第5段階では、Mac上でログインしてレシピを閲覧・登録・編集・削除できる。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
+**第6段階では、Mac上でレシピの管理・検索、マイリストと素材・入手先の編集を行える。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
 
 図は[初版の完成時の構成](development-plan.md)を示す。ブラウザ試験は後続段階で追加する。図鑑の操作は[操作モック](../README.md#操作モックを試す)で試せる。
 
@@ -62,11 +62,11 @@ compose.test.yaml        試験用DBの一時保存
 .env.example             設定名と説明のみ
 scripts/local_env.py     環境の準備、起動前の検査、DB起動、分離確認
 scripts/mysql_client.sh  DBコンテナ内での起動検査とSQL実行
-scripts/app_db.py        開発DBの初回移行、初期値照合、認証・レシピ用権限設定、アプリ起動
+scripts/app_db.py        開発DBの初回移行、初期値照合、認証・レシピ・素材用権限設定、アプリ起動
 scripts/account.py       開発用の本人アカウント作成と全端末失効
 scripts/verify_auth.py   新しい試験DBでのHTTPS・認証の結合確認
 scripts/verify_db.py     一時DBでの正常系・異常系検証
-scripts/verify_recipes.py  新規試験DBでのレシピ操作と保存の検査
+scripts/verify_recipes.py  新規試験DBでのレシピ、素材、検索、星の検査
 scripts/recipes_browser.cjs  Playwrightによる画面操作
 e2e/                     試験専用イメージとPlaywrightの依存定義
 frontend/                Vue、型検査、コンポーネントテスト、Dockerfile
@@ -86,7 +86,7 @@ infra/nginx/             開発・試験用のHTTPSと振り分け設定
 | `DB_HOST`・`DB_PORT`・`DB_NAME` | DB利用側で同じ環境のDBサービス・ポート・対象DBを確認する |
 | `MYSQL_ROOT_SECRET_FILE` | コンテナ内での初期化とSQL確認専用。管理接続はコンテナ内のソケットに限定する |
 | `API_PASSWORD_FILE`・`MIGRATE_PASSWORD_FILE` | 環境・用途ごとに別の認証ファイルを使い、それぞれ1つだけ該当サービスに渡す |
-| `DB_USER`・`DB_PASSWORD_FILE` | APIはカテゴリ・本人用アカウント・入手先の参照、セッションと必要素材明細の参照・挿入・削除、素材登録の参照・挿入、共通名・完成品・作り方の参照・挿入・更新・削除を行う。移行とアカウント管理では管理用DBユーザーを使う。権限は対象DB内の表作成・参照・外部キー・挿入・削除 |
+| `DB_USER`・`DB_PASSWORD_FILE` | APIはカテゴリ・本人用アカウントの参照、セッション・必要素材明細・素材登録の参照・挿入・削除、共通名・完成品・作り方・入手先の参照・挿入・更新・削除を行う。移行とアカウント管理では管理用DBユーザーを使う。権限は対象DB内の表作成・参照・外部キー・挿入・削除 |
 | `TLS_CERT_FILE`・`TLS_KEY_FILE` | Nginxだけが証明書と秘密鍵を読み込む。ホスト名・有効期間も確認する |
 | `LOGIN_FAILURE_LIMIT`・`LOGIN_WINDOW_MINUTES`・`LOGIN_BLOCK_MINUTES` | ComposeでAPIに設定し、Goで正の整数を検査する。初期設定は10分間で5回失敗すると5分間制限 |
 
@@ -137,7 +137,7 @@ Goの検査・ビルドではパッケージの処理を直列にし、Goの並�
 ### 本人用アカウントとアプリの更新
 
 1. **既存の第3段階のDBだけ**、開発DB起動後に `python3 -B scripts/app_db.py enable-auth` を実行する。対象DB、版2、各テーブルとAPI用DBユーザーの存在を検査してから、本人確認とセッション管理の権限を設定する。新規DBでは初回移行時に設定する。既存データの再投入は不要。
-2. **第3・4段階で初期化したDB**では `python3 -B scripts/app_db.py enable-recipes` でAPIにレシピの権限を付与する。版2の9表と既存のAPIユーザーを照合する。通常起動では権限を変更しない。
+2. **第3〜5段階で初期化したDB**では、権限変更の許可を得てから、開発DB起動後に `python3 -B scripts/app_db.py enable-recipes` を実行する。対象DB、版2の9表と既存のAPIユーザーを照合して表単位で付与する。第5段階の設定には `materials` の `DELETE`、`material_sources` の `INSERT`・`UPDATE`・`DELETE` が加わる。新規DBでは初回移行時に設定する。通常起動では権限を変更せず、既存DBの再移行・初期値の再投入も不要。
 3. **本人用アカウントが未作成のときだけ**、ターミナルで `python3 -B scripts/account.py create` を実行する。ログインIDは1〜64文字、パスワードは空欄不可。入力は非表示で、空白を含めて照合する。管理用コンテナに標準入力で渡し、パスワードはArgon2idでハッシュ化する。アカウントが既にあれば中止する。
 4. 第3・4段階の画面・APIコンテナが既にある場合は次のコマンドで更新する。起動中のアプリは更新中に一時的に利用できなくなる。DBは起動したまま、Nginxが変更後の接続先を参照するようにする。
 
@@ -162,14 +162,14 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 
 ## 5. 自動テストとCI
 
-PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にダミー設定を使う。実DBのジョブはランナー内にだけ認証ファイルを生成し、開発DBを起動せずに試験する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。[第5段階のレシピ試験](quality/project.md#第5段階のレシピ試験)はローカルで別途実行する。各試験プロジェクトに専用アカウントを作り、認証情報は標準入力から渡す。
+PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にダミー設定を使う。実DBのジョブはランナー内にだけ認証ファイルを生成し、開発DBを起動せずに試験する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。[レシピ・素材管理・検索・マイリストの試験](quality/project.md#第6段階の素材管理検索マイリスト試験)はローカルで別途実行する。各試験プロジェクトに専用アカウントを作り、認証情報は標準入力から渡す。
 
 | 順 | コンテナ内での確認 | 合格の目安 |
 | --- | --- | --- |
-| 1 | 画面とVue型生成環境で `npm ci`、Oxlint、vue-tsc、tsc、Vitest・Vue Test Utils、ビルド | ログイン、一覧・詳細、登録・編集・削除の表示と操作、型を検査でき、ビルドが成功する |
+| 1 | 画面とVue型生成環境で `npm ci`、Oxlint、vue-tsc、tsc、Vitest・Vue Test Utils、ビルド | ログイン、一覧・詳細、検索、星、登録・編集・削除の表示と操作、型を検査でき、ビルドが成功する |
 | 2 | APIで `gofmt -l .`、`go vet ./...`、`go test ./...`、`go build ./...` | 未整形ファイルがなく、設定検査・DB識別・HTTPエラー処理の検査が通る |
 | 3 | 実MySQLでマイグレーション、制約、認証、再起動を検査 | 初期12件、HTTPS経由のログインと個別・一括失効、編集後の保持、失敗時の取り消し、適用中断後の停止が成立する |
-| 4 | ローカルの隔離MySQL・HTTPSとPlaywrightでレシピを操作 | 登録・編集・削除、入力と選択位置の保持、競合、期限切れ応答後の下書き復元を確認できる |
+| 4 | ローカルの隔離MySQL・HTTPSとPlaywrightでレシピを操作 | カテゴリと直接素材の検索、星、素材・入手先、登録・編集・削除、選択位置の保持、競合、期限切れ応答後の下書き復元を確認できる |
 
 [総合テスト設計](quality/test-design.md#2-テスト環境と自動化)の順序と試験データを使う。[主要操作の性能測定](quality/test-design.md#主要操作の性能測定)には、機能試験と分けた試験用DBを用意する。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。既存のGitHub Actionsの2ジョブを維持し、上記を手元で検証できた順に[PR検査](quality/project.md#9-pr-の自動検証とローカルでの確認)に追加する。PR用のジョブにAWSの権限を付与しない。
 

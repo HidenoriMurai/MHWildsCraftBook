@@ -67,19 +67,23 @@ func (o *object) text(key string, nullable bool) *string {
 }
 
 func (o *object) number(key string) *uint32 {
+	return o.integer(key, false, 0)
+}
+
+// areaNo is nullable and accepts zero, so it needs a different range sentinel.
+func (o *object) integer(key string, nullable bool, outOfRange uint32) *uint32 {
 	raw := o.take(key)
-	if raw == nil {
+	if raw == nil || (nullable && string(raw) == "null") {
 		return nil
 	}
 	if raw[0] != '-' && (raw[0] < '0' || raw[0] > '9') || bytes.ContainsAny(raw, ".eE") {
 		o.bad = true
 		return nil
 	}
-	// JSON guarantees an integer token here. Negative and over-limit values
-	// are range errors (422), represented by the same invalid sentinel as 0.
+	// Keep range errors (422) distinct from malformed JSON numbers (400).
 	n, err := strconv.ParseUint(string(raw), 10, 32)
 	if err != nil {
-		n = 0
+		return &outOfRange
 	}
 	v := uint32(n)
 	return &v
@@ -114,19 +118,23 @@ func (o *object) product(key string) *service.ProductInput {
 	return v
 }
 
-func parseEdit(r *http.Request, create bool) (service.Edit, bool) {
-	var e service.Edit
+func readObject(r *http.Request) *object {
 	content, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || content != "application/json" || len(r.Header.Values("Content-Type")) != 1 ||
 		(params["charset"] != "" && !strings.EqualFold(params["charset"], "utf-8")) || r.URL.RawQuery != "" {
-		return e, false
+		return &object{bad: true}
 	}
 	const maxBody = 1 << 20
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
 	if err != nil || len(data) > maxBody || !utf8.Valid(data) {
-		return e, false
+		return &object{bad: true}
 	}
-	o := fields(data)
+	return fields(data)
+}
+
+func parseEdit(r *http.Request, create bool) (service.Edit, bool) {
+	var e service.Edit
+	o := readObject(r)
 	if create {
 		e.Product = o.product("product")
 	} else {

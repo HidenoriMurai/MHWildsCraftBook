@@ -84,12 +84,12 @@ def enable_recipes(env):
         "products": "SELECT, INSERT, UPDATE, DELETE",
         "recipes": "SELECT, INSERT, UPDATE, DELETE",
         "recipe_ingredients": "SELECT, INSERT, DELETE",
-        "materials": "SELECT, INSERT",
-        "material_sources": "SELECT",
+        "materials": "SELECT, INSERT, DELETE",
+        "material_sources": "SELECT, INSERT, UPDATE, DELETE",
     }
     env.sql(" ".join(f"GRANT {rights} ON `{name}`.`{table}` TO '{api}'@'%';"
                      for table, rights in grants.items()))
-    print("APIのレシピ用権限を設定しました。")
+    print("APIのレシピ・素材・入手先用権限を設定しました。")
 
 
 def enable_auth(env):

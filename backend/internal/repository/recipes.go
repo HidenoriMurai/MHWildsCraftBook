@@ -51,7 +51,7 @@ func (d Database) snapshot(ctx context.Context) (*sql.Tx, error) {
 	return d.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 }
 
-func (d Database) Recipes(ctx context.Context, q string) (model.RecipeList, error) {
+func (d Database) Recipes(ctx context.Context, f model.RecipeFilter) (model.RecipeList, error) {
 	var out model.RecipeList
 	tx, err := d.snapshot(ctx)
 	if err != nil {
@@ -62,9 +62,27 @@ func (d Database) Recipes(ctx context.Context, q string) (model.RecipeList, erro
 		Scan(&out.Total, &out.Favorites); err != nil {
 		return out, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.id,r.version,i.name,p.category_id,r.is_favorite
+	statement := `SELECT r.id,r.version,i.name,p.category_id,r.is_favorite
 		FROM recipes r JOIN products p ON p.item_id=r.product_id JOIN items i ON i.id=p.item_id
-		WHERE INSTR(i.name,?) > 0 ORDER BY r.id`, q)
+		WHERE INSTR(i.name,?) > 0`
+	args := []any{f.Query}
+	if f.MaterialID != nil {
+		statement += " AND EXISTS (SELECT 1 FROM recipe_ingredients d WHERE d.recipe_id=r.id AND d.material_id=?)"
+		args = append(args, *f.MaterialID)
+	}
+	if f.CategoryID != nil {
+		statement += " AND p.category_id=?"
+		args = append(args, *f.CategoryID)
+	}
+	if f.FavoritesOnly {
+		statement += " AND r.is_favorite=1"
+	}
+	if f.Sort == "newest" {
+		statement += " ORDER BY r.created_at DESC,r.id DESC"
+	} else {
+		statement += " ORDER BY r.id"
+	}
+	rows, err := tx.QueryContext(ctx, statement, args...)
 	if err != nil {
 		return out, err
 	}

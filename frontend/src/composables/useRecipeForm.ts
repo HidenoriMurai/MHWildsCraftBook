@@ -44,7 +44,7 @@ export function useRecipeForm() {
       missing.value = false
       if (d?.uncertain) {
         const name = productOf(d).name.trim()
-        const { items: rows } = await api.list(key ? '' : name)
+        const { items: rows } = await api.list({ q: key ? '' : name })
         // A name alone can't prove that the previous request committed.
         for (const row of rows) {
           if (token !== generation) return
