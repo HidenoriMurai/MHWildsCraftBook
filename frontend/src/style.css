@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f8f5eb;
+  --color-ink: #20352c;
+  --color-pine: #1c513d;
+  --color-muted: #526358;
+  --font-serif: "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+}

@@ -1,0 +1,11 @@
+{
+  "name": "mhw-vue-check",
+  "private": true,
+  "scripts": {
+    "declarations": "vue-tsc -p ../tsconfig.json --noEmit false --declaration --emitDeclarationOnly --outDir ../.cache/vue"
+  },
+  "devDependencies": {
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vue-tsc": "3.4.1"
+  }
+}

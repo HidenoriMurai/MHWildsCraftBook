@@ -112,9 +112,13 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 | `testing`・`net/http/httptest` | Go標準ライブラリ | 業務処理とAPIの応答をテストする |
 | `gofmt`・`go vet` | Go標準機能 | コードの整形と静的解析を行う |
 
-選定時点の[typescript-eslint 8.75.0](https://github.com/typescript-eslint/typescript-eslint/blob/v8.75.0/packages/typescript-eslint/package.json)が対応するTypeScriptは4.8.4以上6.1.0未満である。TypeScript 7を使うため、静的解析にはOxlint、型検査にはvue-tscを採用する。
+### VueとTypeScriptの型検査
 
-[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)はPython標準ライブラリで設計書とテストケースの対応も検証する。アプリの静的解析、型検査、テスト、ビルドは、開発環境の構築時に手元で実行できることを確認してCIに追加する。
+[アプリ](../frontend/package.json)のTypeScriptは7.0.2、[Vueの型検査](../frontend/vue-check/package.json)はvue-tsc 3.4.1。vue-tscが使用する `typescript/lib/tsc` をTypeScript 7は公開せず、Volar 2.4.33も7未満を指定する。Vueの検査環境だけにMicrosoftの互換パッケージ `@typescript/typescript6` 6.0.2を配置する。内部で使う6系列のコンパイラーも専用のロックファイルで固定する。
+
+`npm run typecheck` はvue-tscでテンプレートとスクリプトを検査し、型定義を `.cache/vue` に生成する。次にTypeScript 7.0.2の `tsc --noEmit` がその定義を参照してアプリを検査する。どちらかが失敗するとCIも失敗する。静的解析はOxlintを使う。Vue Test Utilsの整形処理が間接的に使うglobとeditorconfigには検証済みの版を指定した。
+
+[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)ではPython標準ライブラリで設計書とテストケースの対応を確認し、Dockerで画面・APIの検査、ビルド、実DBへの移行を行う。
 
 ## 3. Terraformで管理するAWSリソース
 

@@ -49,6 +49,9 @@ class LocalEnvironmentTests(unittest.TestCase):
             "MYSQL_ROOT_SECRET_FILE": self.dev.settings["MYSQL_ROOT_SECRET_FILE"],
             "TLS_CERT_FILE": self.dev.settings["TLS_CERT_FILE"],
             "TLS_KEY_FILE": self.dev.settings["TLS_KEY_FILE"],
+            "APP_ORIGIN": self.dev.settings["APP_ORIGIN"],
+            "API_PASSWORD_FILE": self.dev.settings["API_PASSWORD_FILE"],
+            "MIGRATE_PASSWORD_FILE": self.dev.settings["MIGRATE_PASSWORD_FILE"],
         }.items():
             with self.subTest(field=key):
                 changed = {**settings, key: bad}
@@ -87,6 +90,9 @@ class LocalEnvironmentTests(unittest.TestCase):
 
     def test_init_preserves_existing_configuration(self):
         with patch.object(Path, "mkdir"), patch.object(Path, "exists", return_value=True), \
+                patch.object(Path, "is_file", return_value=True), patch.object(Path, "is_symlink", return_value=False), \
+                patch.object(Path, "stat", return_value=Mock(st_nlink=1)), \
+                patch.object(Path, "read_text", return_value=settings_text(self.dev.settings)), \
                 patch.object(local, "create") as create, patch.object(local, "run") as generate:
             self.dev.init()
             create.assert_not_called()
@@ -97,7 +103,7 @@ class LocalEnvironmentTests(unittest.TestCase):
         with patch.object(local.Environment, "env_file", Path(os.devnull)):
             self.dev.check_compose()
             self.test.check_compose()
-            config = json.loads(self.test.compose("config", "--format", "json", label="test"))
+            config = json.loads(self.test.compose("--profile", "tools", "config", "--format", "json", label="test"))
         db = config["services"]["db"]
         for change in (
             {"ports": [{"published": "3306"}]}, {"image": "mysql:latest"},
@@ -108,6 +114,53 @@ class LocalEnvironmentTests(unittest.TestCase):
                 with patch.object(local.Environment, "compose", return_value=json.dumps(config)):
                     with self.assertRaises(local.SetupError):
                         self.test.check_compose()
+
+    def test_memory_limits_are_isolated_to_test_databases(self):
+        with patch.object(local.Environment, "env_file", Path(os.devnull)):
+            dev, test = [json.loads(env.compose("config", "--format", "json", label="test"))["services"]["db"]
+                         for env in (self.dev, self.test)]
+        self.assertNotIn("mem_limit", dev)
+        self.assertEqual(int(test["mem_limit"]), 512 * 1024 * 1024)
+        self.assertTrue(set(dev["command"]).issubset(test["command"]))
+        for option in ("--innodb-buffer-pool-size=32M", "--innodb-log-buffer-size=8M",
+                       "--innodb-redo-log-capacity=16M"):
+            self.assertIn(option, test["command"])
+            self.assertNotIn(option, dev["command"])
+
+    def test_only_complete_stage_one_settings_can_be_upgraded(self):
+        settings = self.dev.settings
+        legacy = {k: v for k, v in settings.items() if k not in local.APP_FIELDS}
+        self.assertTrue(self.dev.validate_settings(settings_text(legacy), allow_legacy=True))
+        self.assertFalse(self.dev.validate_settings(settings_text(settings), allow_legacy=True))
+        for key in local.APP_FIELDS:
+            partial = {**legacy, key: settings[key]}
+            with self.subTest(key=key), self.assertRaises(local.SetupError):
+                self.dev.validate_settings(settings_text(partial), allow_legacy=True)
+        with self.assertRaises(local.SetupError):
+            self.dev.validate_settings(settings_text(legacy))
+
+    def test_application_boundaries(self):
+        with patch.object(local.Environment, "env_file", Path(os.devnull)):
+            cfg = json.loads(self.test.compose("--profile", "tools", "config", "--format", "json", label="test"))
+        services = cfg["services"]
+        for name, change in (
+            ("frontend", {"environment": {"DB_NAME": "unexpected"}}),
+            ("frontend", {"networks": {"web": {}, "database": {}}}),
+            ("api", {"secrets": services["migrate"]["secrets"]}),
+            ("api", {"ports": [{"published": "8080"}]}),
+            ("migrate", {"environment": services["api"]["environment"]}),
+            ("nginx", {"ports": [{"published": "8443"}]}),
+            ("nginx", {"secrets": services["db"]["secrets"]}),
+        ):
+            with self.subTest(service=name, fields=list(change)), patch.dict(services[name], change):
+                with self.assertRaises(local.SetupError):
+                    self.test.check_app(cfg)
+
+    def test_no_cross_role_secret_reuse(self):
+        with patch.object(local.Environment, "validate",
+                          side_effect=[({b"a", b"b", b"c"}, b"x"), ({b"d", b"a", b"e"}, b"y")]):
+            with self.assertRaisesRegex(local.SetupError, "共有"):
+                local.check(self.dev, self.test)
 
     def test_docker_diagnostics_are_not_disclosed(self):
         result = subprocess.CompletedProcess([], 1, stdout=b"private-output", stderr=b"private-error")

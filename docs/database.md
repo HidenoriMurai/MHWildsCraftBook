@@ -2,7 +2,7 @@
 
 「回復薬」の名前は1か所に保存する。作り方を調べるときは完成品として、別のレシピで使うときは素材として、同じアイテムを参照する。
 
-この文書は[初版の要件](requirements.md)を満たすためのMySQLの設計である。[アーキテクチャ設計書](architecture.md)と合わせて読む。実際のテーブル作成と実DBでの検証は環境構築後に行う。
+この文書は[初版の要件](requirements.md)を満たすためのMySQLの設計である。[アーキテクチャ設計書](architecture.md)と合わせて読む。[版1](../backend/migrations/000001_schema.up.sql)で9表を作り、[版2](../backend/migrations/000002_initial_data.up.sql)で初期値を登録する。実DBでの照合は[開発環境の手順](development-environment.md#4-初回の準備と日々の作業)に従う。
 
 ## 1. ER図
 

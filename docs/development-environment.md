@@ -1,8 +1,8 @@
 # MHWildsCraftBook 開発環境設計書
 
-**段階1では、Mac上で開発用と試験用のMySQLを独立して起動する。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)に沿って、設定、証明書、DBの分離を確認できる。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
+**第3段階では、Mac上でVueの起動確認画面、GoのAPI、Nginx、初期データ入りの開発DBを利用できる。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
 
-次の図とサービス表は[初版の完成時の構成](development-plan.md)を示す。現在のサービスは `db` のみ。画面は[操作モック](../README.md#操作モックを試す)で試せる。外出先での実機確認には[実演用のAWS環境](infrastructure.md)を使う。
+図は[初版の完成時の構成](development-plan.md)を示す。本人用アカウントの管理とブラウザ試験は後続段階で追加する。図鑑の操作は[操作モック](../README.md#操作モックを試す)で試せる。
 
 ## 1. 開発と試験の分け方
 
@@ -38,11 +38,11 @@ flowchart TD
 
 画面用ネットワークにNginx・Vite・API・試験時のPlaywrightを、DB用にAPI・MySQL・DB管理処理を接続する。どちらの環境でもブラウザは相対パス `/api/v1` を使う。APIのエラーをSPAのHTMLに置き換えない。
 
-Composeの `healthcheck` でDBが接続を受け付けること、API・Viteが応答することを順に確認する。Nginxは両方の準備が整ってから起動する。APIの確認には認証情報を送らず、既存の `GET /api/v1/session` が未ログインを示す401を返すことを使う。DBの状態は別に調べる。
+Composeの `healthcheck` でDB、API、Viteの応答を確認する。Nginxは両方のアプリの準備後に起動する。第3段階ではAPIが未登録の `GET /api/v1` に404とJSONの `NOT_FOUND`、リクエストID、キャッシュ禁止を返すことを検査する。公開APIは増やさず、第4段階で `GET /api/v1/session` の未ログイン時の401に切り替える。
 
 ## 2. ツールと配置
 
-[技術スタック定義書](tech-stack.md#2-採用技術とバージョン)を版の基準とする。Mac側にはGit、Linuxコンテナを動かせるDocker環境、Python 3.9以上、OpenSSL 3、Bashを用意する。Pythonの追加パッケージは不要。ターミナルで `openssl version` がOpenSSL 3を示すことを確認する。画面とAPIの実行環境は後続段階でコンテナ内にそろえる。
+[技術スタック定義書](tech-stack.md#2-採用技術とバージョン)を版の基準とする。Mac側にはGit、Linuxコンテナを動かせるDocker環境、Python 3.9以上、OpenSSL 3、Bashを用意する。ターミナルで `openssl version` がOpenSSL 3を示すことを確認する。NodeとGoはコンテナ内で実行する。
 
 | 対象 | 採用版と固定方法 |
 | --- | --- |
@@ -51,7 +51,7 @@ Composeの `healthcheck` でDBが接続を受け付けること、API・Viteが�
 | API | Go 1.27.5、Gin 1.12.0。`go.mod` と `go.sum` で管理する |
 | DB・配信 | MySQL 9.7.4、golang-migrate 4.20.1、Nginx 1.30.9。DB設定は[DB設計](database.md#2-テーブル定義の読み方)に合わせる |
 
-2026年12月15日に[MySQLの公式配布情報](https://github.com/docker-library/official-images/blob/master/library/mysql)でLinuxのARM64とAMD64への対応を確認した。実起動の確認はApple Silicon上で行った。後続のイメージ・依存関係・ブラウザも採用時に両方への対応を調べる。
+MySQL、Node、Go、Nginxの公式イメージはLinuxのARM64とAMD64を含むマニフェストのダイジェストで固定する。MacではApple Silicon、PRではUbuntuのAMD64で確認する。
 
 [既存の配置方針](architecture.md#2-リポジトリ構成)に次を加える。ルートでComposeを実行する。
 
@@ -62,23 +62,26 @@ compose.test.yaml        試験用DBの一時保存
 .env.example             設定名と説明のみ
 scripts/local_env.py     環境の準備、起動前の検査、DB起動、分離確認
 scripts/mysql_client.sh  DBコンテナ内での起動検査とSQL実行
-frontend/                後続段階でVue、Dockerfile、ブラウザ試験を追加
-backend/                 後続段階でGo、Dockerfile、cmd/api、cmd/account、migrationsを追加
-infra/nginx/             後続段階で開発・試験・実演の振り分け設定を追加
+scripts/app_db.py        開発DBの初回移行、初期値照合、アプリ起動
+scripts/verify_db.py     一時DBでの正常系・異常系検証
+frontend/                Vue、型検査、コンポーネントテスト、Dockerfile
+backend/                 Go、Dockerfile、cmd/api、cmd/migrate、migrations
+infra/nginx/             開発・試験用のHTTPSと振り分け設定
 ```
 
 ## 3. HTTPSと設定
 
-1. `init` は開発用の `localhost` と試験用の `nginx` に別々の自己署名証明書を作る。有効期間は365日。OpenSSLで署名、有効期間、ホスト名、秘密鍵との対応を確認する。Macの信頼設定は変更しない。試験ブラウザでの信頼設定とNginx経由のHTTPS確認は後続段階で行う。証明書検証は無効にしない。
+1. `init` は開発用の `localhost` と試験用の `nginx` に別々の自己署名証明書を作る。有効期間は365日。OpenSSLで署名、有効期間、ホスト名、秘密鍵との対応を確認する。Macの信頼設定は変更しない。証明書検証は無効にしない。
 2. `.env.example` に記載した設定名で `.env.development` と `.env.test` を生成する。パスワード、証明書、秘密鍵は `~/.config/mhwildscraftbook/` の下で `development` と `test` に分けて保管する。ファイルは所有者だけが読み書きできる状態で作成し、Gitとビルド対象から外す。DBには `MYSQL_ROOT_SECRET_FILE` が指すファイルだけを[Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)で渡す。
 3. 起動前に設定ファイル、シェルの上書き、Dockerの接続先、Composeの展開結果を調べる。環境とDB名の不一致、外部DB指定、開発・試験でのパスワードや鍵の共有、ポート公開を拒否する。エラーには設定名と原因の区分だけを出す。
 
 | 設定名（後続段階を含む） | 読み手と検査内容 |
 | --- | --- |
-| `APP_ENV`・`APP_ORIGIN` | 現在は環境区分を検査する。Go導入時にブラウザから見たHTTPSの配信元を加え、開発時は外側のポートも含める |
+| `APP_ENV`・`APP_ORIGIN` | API起動時に環境とHTTPSの配信元を照合する。開発側だけ外側のポートも含める |
 | `DB_HOST`・`DB_PORT`・`DB_NAME` | DB利用側で同じ環境のDBサービス・ポート・対象DBを確認する |
 | `MYSQL_ROOT_SECRET_FILE` | コンテナ内での初期化とSQL確認専用。管理接続はコンテナ内のソケットに限定する |
-| `DB_USER`・`DB_PASSWORD_FILE` | 後続段階でAPI、マイグレーション、アカウント管理に別々のDB権限を用意する。Goは指定したファイルから読み込む |
+| `API_PASSWORD_FILE`・`MIGRATE_PASSWORD_FILE` | 環境・用途ごとに別の認証ファイルを使い、それぞれ1つだけ該当サービスに渡す |
+| `DB_USER`・`DB_PASSWORD_FILE` | Composeが用途ごとに設定。APIはカテゴリの参照のみ、移行用は対象DB内の表作成・参照・外部キー・挿入・削除に限定する |
 | `TLS_CERT_FILE`・`TLS_KEY_FILE` | Nginxだけが証明書と秘密鍵を読み込む。ホスト名・有効期間も確認する |
 | `LOGIN_FAILURE_LIMIT`・`LOGIN_WINDOW_MINUTES`・`LOGIN_BLOCK_MINUTES` | Goで正の整数を検査する。初期設定は10分間で5回失敗すると5分間制限 |
 
@@ -86,24 +89,45 @@ VueにDB設定や秘密情報を渡さない。ログインを含む変更要求
 
 ## 4. 初回の準備と日々の作業
 
-### 段階1で使えるコマンド
+### 設定・DBの準備
 
 リポジトリのルートで上から順に実行する。Docker Desktopを起動し、ローカルのDockerコンテキストを使う。
 
 | コマンド | 結果 |
 | --- | --- |
-| `python3 scripts/local_env.py init` | 初回設定と検査。既存の設定、鍵、認証情報は上書きしない |
+| `python3 scripts/local_env.py init` | 初回設定と検査。第1段階の設定が一式そろっている場合にだけ、新しい3項目を末尾に追記する。既存の値、鍵、認証情報は上書きしない |
 | `python3 scripts/local_env.py check` | 両環境の設定と証明書を再検査する。コンテナは起動しない |
 | `python3 scripts/local_env.py up` | 検査後に開発用 `mhw-dev` だけを起動し、SQLで設定を確認する。既存のコンテナを再利用する |
 | `python3 scripts/local_env.py smoke` | 開発DBの稼働を確認し、新しい試験プロジェクトでDBを起動する。分離を確認するときだけ実行する |
 
 通常は `up` だけでよい。開発データは名前付きボリュームで保持する。MySQLの初期化中に動く一時サーバーを除外してから、SQLの成功で準備完了を判定する。既存コンテナの作業ディレクトリやイメージが現在の構成と異なる場合は再作成せずに検査を止める。DBの文字コードは `utf8mb4`、照合順序は `utf8mb4_0900_bin`、時刻はUTC。
 
-`smoke` はプロジェクト、ネットワーク、ポート、保存領域とDBの識別子を確認する。試験DBだけに確認用テーブルを作り、別の接続で読み直した後、開発DBにそのテーブルが存在しないことを確認する。業務用のテーブル作成と初期投入は段階3で行う。
+`smoke` は試験DBだけに確認用テーブルを作り、別接続で読み直して開発DBに同名テーブルがないことを確認する。初期データの検証は次の手順を使う。
 
-**試験環境は確認後も稼働し、実行ごとに増える。** 起動前に表示される `mhw-test-` で始まる固有の名前を控える。終了時は `docker compose ls` で照合し、了承を得た試験プロジェクトのコンテナとネットワークだけを片付ける。試験DBの一時データはコンテナ停止時に失われる。開発用の `mhw-dev` とそのボリュームは対象外。
+### 初回移行と通常起動
 
-### 画面・APIと管理処理の実装後に使う操作例
+1. `python3 -B -u scripts/verify_db.py` で2つの独立した試験DBを起動する。正常系で移行、初期値、権限、制約、画面・API起動、Nginx設定、試験API再起動と再適用を検査する。異常系では版1に試験専用のトリガーを追加し、明細の挿入失敗で全9表に行が残らないことを確認する。
+2. 試験が成功したら、空の開発DBに一度だけ `python3 -B scripts/app_db.py migrate` を実行する。対象を再確認してDBユーザーを用意し、[スキーマと初期投入](database.md#7-初期データの投入)を順に適用する。既存の表や同名ユーザーがある場合は停止する。失敗時は管理版と確定状況を照合し、版を強制変更しない。
+3. 初回移行の最後に[初期データ](initial-data.md)と照合する。編集前かつ本人用アカウント作成前は `python3 -B scripts/app_db.py verify` でも読み取り確認できる。
+4. 通常は `python3 scripts/local_env.py up`、`python3 -B scripts/app_db.py start` の順に実行する。版2の適用を確認し、既存コンテナは再作成しない。APIはDBの設定を照合してから待ち受ける。Viteは開発時に画面のソースを読み取り専用でマウントする。
+
+開発用証明書をこの通信だけで信頼し、HTMLの200とAPIの404を確認する例。ログインを含む結合確認は第4段階で行う。
+
+```sh
+for route in / /api/v1; do
+  curl --cacert "$HOME/.config/mhwildscraftbook/development/server.crt" \
+    --silent --show-error --output /dev/null --write-out '%{http_code} %{content_type}\n' \
+    --proto-default https "localhost:8443$route"
+done
+```
+
+**試験環境は自動で停止せず、実行ごとに増える。** 起動前に表示される `mhw-test-` で始まる固有の名前を控える。終了時は `docker compose ls` で照合し、了承を得た試験プロジェクトのコンテナとネットワークだけを片付ける。試験DBの一時データはコンテナ停止時に失われる。開発用の `mhw-dev` とそのボリュームは対象外。
+
+試験用MySQLは、2台分の負荷を抑えるため[試験用Compose](../compose.test.yaml)で1台当たりのメモリを512 MiBに制限する。この枠には一時ファイルのメモリ使用分も含まれる。InnoDBのバッファプールは32 MiB、ログバッファは8 MiB、REDOログ容量は16 MiBとする。開発DBには適用しない。
+
+検査の最後に両DBへ再接続し、起動時のサーバー識別子と照合する。試験DBが途中で停止した場合は、`docker compose ls --all` と `docker stats --no-stream` で残っているプロジェクトと負荷を確認する。メモリ不足が解消したら新しい試験環境で最初から検査する。
+
+### 第4段階以降の操作例
 
 以下は段階4以降の予定。`migrate` は版管理用、`account` は本人確認用の管理処理とする。通常起動ではどちらも実行しない。
 
@@ -130,14 +154,14 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 
 ## 5. 自動テストとCI
 
-PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にダミー設定を使う。実際のDBの起動と分離は手元で確認する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。後続の結合・E2Eでは空の試験DBに同じ版を適用し、試験専用の本人用アカウントを別途用意する。書き込みを伴うケース間ではデータを分ける。
+PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にダミー設定を使う。実DBのジョブはランナー内にだけ認証ファイルを生成し、開発DBを起動せずに試験する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。後続の結合・E2Eでは試験専用の本人用アカウントを別途用意する。
 
-| 順 | コンテナ内で予定する確認 | 合格の目安 |
+| 順 | コンテナ内での確認 | 合格の目安 |
 | --- | --- | --- |
-| 1 | 画面で `npm ci`、Oxlint、vue-tsc、Vitest・Vue Test Utils、`npm run build` | 型、入力・表示、検索条件、ビルドを確認できる |
-| 2 | APIで `gofmt -l .`、`go vet ./...`、`go test ./...`、`go build ./...` | 未整形ファイルがなく、Service・HTTPの成功と失敗を検査できる |
-| 3 | 実MySQLでマイグレーション、制約、同時更新、再起動を検査 | 初期12件と編集後の保持、古い版の拒否、失敗時の取り消しが成立する |
-| 4 | `e2e` でPlaywrightからNginx経由で操作 | ログイン、検索、保存、別端末相当の再取得、片方のログアウトを確認できる |
+| 1 | 画面とVue型生成環境で `npm ci`、Oxlint、vue-tsc、tsc、Vitest・Vue Test Utils、ビルド | 起動画面の表示と型を検査でき、ビルドが成功する |
+| 2 | APIで `gofmt -l .`、`go vet ./...`、`go test ./...`、`go build ./...` | 未整形ファイルがなく、設定検査・DB識別・HTTPエラー処理の検査が通る |
+| 3 | 実MySQLでマイグレーション、制約、再起動を検査 | 初期12件と編集後の保持、失敗時の取り消し、適用中断後の停止が成立する |
+| 4 | 後続段階で `e2e` からPlaywrightで操作 | ログイン、検索、保存、別端末相当の再取得、片方のログアウトを確認できる |
 
 [総合テスト設計](quality/test-design.md#2-テスト環境と自動化)の順序と試験データを使う。[主要操作の性能測定](quality/test-design.md#主要操作の性能測定)には、機能試験と分けた試験用DBを用意する。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。既存のGitHub Actionsの2ジョブを維持し、上記を手元で検証できた順に[PR検査](quality/project.md#9-pr-の自動検証とローカルでの確認)に追加する。PR用のジョブにAWSの権限を付与しない。
 

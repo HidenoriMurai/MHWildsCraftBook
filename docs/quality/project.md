@@ -142,7 +142,7 @@ flowchart TD
 
 品質チェックスキルからは、まずリポジトリに定義済みのスクリプト、タスクランナー、言語やプラットフォームの標準コマンドを優先する。
 
-[GitHub Actions の CI](../../.github/workflows/ci.yml) は、PR の作成・再オープン・作業ブランチへの追加 push 時に「ドキュメント・設定・フック」と「機能設計・テスト設計」の2ジョブを実行する。変更ファイルにかかわらず全項目を対象とし、エラーがあれば該当ジョブが失敗する。
+[GitHub Actions の CI](../../.github/workflows/ci.yml) は、PR の作成・再オープン・作業ブランチへの追加 push 時に文書・設定・フック、機能設計・テスト設計、画面、API、実DBの5ジョブを実行する。変更ファイルにかかわらず全項目を対象とし、エラーがあれば該当ジョブが失敗する。
 
 | 検証 | 対象 |
 | --- | --- |
@@ -167,13 +167,27 @@ python3 -I -B -S -m unittest discover -s ci -v
 python3 -I -B -S -m unittest discover -s ci -p 'test_design.py' -v
 ```
 
-実際の証明書とMySQLの確認は[ローカルでの起動と分離検証](../development-environment.md#4-初回の準備と日々の作業)で行う。以下は手元で実行できる段階で順次CIに追加する。
+### アプリの3ジョブ
+
+リポジトリのルートから以下を実行する。画面では[2段階の型検査](../tech-stack.md#vueとtypescriptの型検査)、Oxlint、Vitest・Vue Test Utils、Viteビルドを実行する。Goではモジュールの整合性、gofmt、go vet、単体・HTTPテスト、ビルドを確認する。
+
+```sh
+docker build --progress=plain --target check -f frontend/Dockerfile .
+docker build --progress=plain --target check -f backend/Dockerfile .
+python3 -B scripts/local_env.py init
+python3 -B -u scripts/verify_db.py
+```
+
+[実DBの検査](../../scripts/verify_db.py)は試験用の新規プロジェクトを2つ使用する。ローカルでは[確認後の取り扱い](../development-environment.md#4-初回の準備と日々の作業)を参照する。開発DBへの初期投入をCIから実行しない。
+
+- 9表の定義、外部キー、索引、権限、[初期値](../initial-data.md)を照合し、制約違反の拒否、試験APIの再起動と再適用後の変更保持を確認する。
+- 明細の投入を中断した別のDBで、全表の件数が0のまま、版2が中断状態で再適用されないことを確認する。
+- 全検査の最後に両方の試験DBに再接続し、それぞれのサーバー識別子が起動時から変わっていないことを確認する。
+- ST-03・04・05のDB部分を先に確認する。認証後の画面・HTTPの検証は[開発計画](../development-plan.md#2-総合テストの実施時期)の時期に行う。
 
 | 対象 | 追加予定の検証 |
 | --- | --- |
-| Vue・TypeScript | Oxlint、vue-tsc、Vitest、Vue Test Utils、ビルド |
-| Go・Gin | gofmtの差分、go vet、単体・HTTPテスト、ビルド |
-| MySQL | マイグレーション、初期投入と再起動後の保持、制約、同時更新 |
+| MySQL | 編集・保存処理の同時更新と楽観的ロック |
 | E2E | Playwrightでの主要フローと端末間の共有 |
 | インフラ | Terraformの形式・構文検査 |
 
