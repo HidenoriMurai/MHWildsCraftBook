@@ -19,6 +19,29 @@ export interface Ingredient extends ItemRef {
 }
 export interface Row extends Category { recipeId: number; recipeVersion: number; favorite: boolean }
 export interface List { items: Row[]; totalCount: number; favoriteCount: number }
+export interface Filters {
+  q?: string
+  materialId?: number
+  categoryId?: number
+  favoritesOnly?: boolean
+  sort?: 'number' | 'newest'
+}
+export type Favorite = Pick<Row, 'recipeId' | 'recipeVersion' | 'favorite'>
+export type SourceFields = Omit<Source, 'sourceId'>
+export interface MaterialRow extends ItemRef {
+  hasRecipes: boolean
+  sourceCount: number
+  firstSource: Source | null
+}
+export interface Material extends ItemRef {
+  usedByCount: number
+  sources: Source[]
+  recipes: { recipeId: number; ingredients: Pick<Ingredient, 'itemId' | 'name' | 'quantity'>[] }[]
+}
+export interface SavedSource { itemId: number; itemVersion: number; source: Source }
+export const materialPath = (id: number) => '/materials/' + id
+export const sourceLabel = (s: SourceFields) =>
+  [s.fieldName, s.areaNo == null ? null : 'エリア' + s.areaNo, s.note].filter(Boolean).join(' · ')
 export interface Detail {
   recipeId: number
   recipeVersion: number
@@ -54,9 +77,19 @@ function validDetail(r: Detail, id: number) {
 
 type Deletion = Pick<Detail, 'recipeId' | 'recipeVersion'> & { product: Pick<Item, 'itemVersion'> }
 
+function query(f: Filters) {
+  const params = new URLSearchParams()
+  if (f.q?.trim()) params.set('q', f.q.trim())
+  if (f.materialId) params.set('materialId', String(f.materialId))
+  if (f.categoryId) params.set('categoryId', String(f.categoryId))
+  if (f.favoritesOnly) params.set('favoritesOnly', 'true')
+  if (f.sort === 'newest') params.set('sort', f.sort)
+  return params.size ? '?' + params.toString() : ''
+}
+
 export function recipeApi(expire: () => void) {
   let generation = 0
-  async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
+  async function request<T>(path: string, method = 'GET', body?: object, valid?: (data: T) => boolean): Promise<T> {
     const current = generation
     const change = method !== 'GET'
     const headers = new Headers({ Accept: 'application/json' })
@@ -87,9 +120,7 @@ export function recipeApi(expire: () => void) {
         return undefined as T
       }
       if (response.status !== (method === 'POST' ? 201 : 200) || !data) throw new Error()
-      if (change && ![data.recipeId, data.recipeVersion, data.productId, data.productVersion]
-        .every(validID)) throw new Error()
-      if (method === 'PATCH' && path !== detailPath(data.recipeId)) throw new Error()
+      if (change && !valid?.(data)) throw new Error()
       return data
     } catch (error) {
       if (error instanceof ApiError) throw error
@@ -107,15 +138,38 @@ export function recipeApi(expire: () => void) {
     invalidate() { generation++ },
     categories: async () => (await collection<{ items: Category[] }>('/categories')).items,
     items: async (q = '') => (await collection<{ items: Item[] }>('/items?q=' + encodeURIComponent(q.trim()))).items,
-    list: (q = '') => collection<List>('/recipes' + (q ? '?q=' + encodeURIComponent(q.trim()) : '')),
+    list: (filters: Filters = {}) => collection<List>('/recipes' + query(filters)),
     async detail(id: number) {
       const data = await request<Detail>(detailPath(id))
       if (!validDetail(data, id)) throw new Error()
       return data
     },
-    save: (id: number | undefined, input: object) => id
-      ? request<Saved>(detailPath(id), 'PATCH', input)
-      : request<Saved>('/recipes', 'POST', input),
+    save: (id: number | undefined, input: object) =>
+      request<Saved>(id ? detailPath(id) : '/recipes', id ? 'PATCH' : 'POST', input, data =>
+        [data.recipeId, data.recipeVersion, data.productId, data.productVersion].every(validID) &&
+        (!id || id === data.recipeId)),
+    favorite: ({ recipeId, recipeVersion, favorite }: Favorite) =>
+      request<Favorite>(detailPath(recipeId) + '/favorite', 'PUT', { recipeVersion, favorite: !favorite },
+        data => data.recipeId === recipeId && validID(data.recipeVersion) && data.favorite === !favorite),
+    materials: (q = '') => collection<{ totalCount: number; items: MaterialRow[] }>('/materials' + query({ q })),
+    async material(id: number) {
+      const data = await request<Material>(materialPath(id))
+      if (data.itemId !== id || !validID(data.itemVersion) || typeof data.name !== 'string' ||
+        !Number.isInteger(data.usedByCount) || !Array.isArray(data.sources) ||
+        !Array.isArray(data.recipes) || !data.recipes.every(r => validID(r.recipeId) && Array.isArray(r.ingredients))) throw new Error()
+      return data
+    },
+    rename: ({ itemId, itemVersion }: ItemRef, name: string) =>
+      request<ItemRef>(materialPath(itemId), 'PATCH', { itemVersion, name },
+        data => data.itemId === itemId && validID(data.itemVersion) && data.name === name.trim()),
+    saveSource: ({ itemId, itemVersion }: ItemRef, fields: SourceFields, id?: number) =>
+      request<SavedSource>(materialPath(itemId) + '/sources' + (id ? '/' + id : ''), id ? 'PUT' : 'POST',
+        { itemVersion, ...fields }, data => data.itemId === itemId && validID(data.itemVersion) &&
+          validID(data.source?.sourceId) && (!id || data.source.sourceId === id)),
+    deleteSource: ({ itemId, itemVersion }: ItemRef, id: number) =>
+      request<void>(materialPath(itemId) + '/sources/' + id + '?itemVersion=' + itemVersion, 'DELETE'),
+    deleteMaterial: ({ itemId, itemVersion }: ItemRef) =>
+      request<void>(materialPath(itemId) + '?itemVersion=' + itemVersion, 'DELETE'),
     remove: (r: Deletion) => request<void>(detailPath(r.recipeId) + '?recipeVersion=' + r.recipeVersion +
       '&productVersion=' + r.product.itemVersion, 'DELETE'),
   }

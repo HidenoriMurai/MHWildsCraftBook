@@ -57,3 +57,30 @@ it('不完全な一覧や詳細の応答を失敗として扱い、本文のな�
   await expect(api.categories()).rejects.toMatchObject({ code: 'SESSION_REQUIRED' })
   expect(expire).toHaveBeenCalledOnce()
 })
+
+it('検索条件の省略とAND指定、星の解除、入手先の置換と削除に正しいID・版を渡す', async () => {
+  const item = { itemId: 6, itemVersion: 3, name: 'ハチミツ' }
+  const fields = { fieldName: null, areaNo: 0, note: '採取' }
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ items: [] })).mockResolvedValueOnce(Response.json({ items: [] }))
+    .mockResolvedValueOnce(Response.json({ recipeId: 2, recipeVersion: 4, favorite: false }))
+    .mockResolvedValueOnce(Response.json({ ...item, itemVersion: 4, source: { sourceId: 7, ...fields } }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({ ...item, source: { sourceId: 8, ...fields } }))
+  vi.stubGlobal('fetch', request)
+  const api = recipeApi(vi.fn())
+  await api.list({ q: '　 ', favoritesOnly: false, sort: 'number' })
+  await api.list({ q: ' 回復薬 ', materialId: 7, categoryId: 1, favoritesOnly: true, sort: 'newest' })
+  await api.favorite({ recipeId: 2, recipeVersion: 3, favorite: true })
+  await api.saveSource(item, fields, 7)
+  await api.deleteSource({ ...item, itemVersion: 4 }, 7)
+  await expect(api.saveSource(item, fields, 7)).rejects.toMatchObject({ code: 'SAVE_OUTCOME_UNKNOWN' })
+  expect(request.mock.calls.map(c => c[0])).toEqual([
+    '/api/v1/recipes', '/api/v1/recipes?q=' + encodeURIComponent('回復薬') + '&materialId=7&categoryId=1&favoritesOnly=true&sort=newest',
+    '/api/v1/recipes/2/favorite', '/api/v1/materials/6/sources/7', '/api/v1/materials/6/sources/7?itemVersion=4',
+    '/api/v1/materials/6/sources/7',
+  ])
+  expect(request.mock.calls[2][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ recipeVersion: 3, favorite: false }) })
+  expect(request.mock.calls[3][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ itemVersion: 3, ...fields }) })
+  expect(request.mock.calls[4][1]).toMatchObject({ method: 'DELETE' })
+})

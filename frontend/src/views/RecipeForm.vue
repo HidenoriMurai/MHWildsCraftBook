@@ -30,6 +30,7 @@ const lineKey = (index: number) => 'ingredients[' + index + ']'
             <p class="whitespace-pre-wrap">効果・説明　{{ r.product.description || 'なし' }}</p>
             <p>必要素材　{{ r.ingredients.map(i => i.name + ' × ' + i.quantity).join('、') }}</p>
             <p class="whitespace-pre-wrap">自分用メモ　{{ r.memo || 'なし' }}</p>
+            <p>マイリスト　{{ r.favorite ? '★ 登録済み' : '☆ 未登録' }}</p>
             <button v-if="id" type="button" class="btn" :disabled="saving" @click="reset(r)">入力を破棄して最新の内容から編集</button>
             <RouterLink v-else class="btn" :to="detailPath(r.recipeId)">詳細を開く</RouterLink>
           </div>

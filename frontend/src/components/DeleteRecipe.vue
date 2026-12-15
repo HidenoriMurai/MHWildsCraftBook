@@ -19,7 +19,7 @@ function close() {
 </script>
 
 <template>
-  <button ref="trigger" type="button" class="btn border-danger text-danger" @click="ask">
+  <button ref="trigger" type="button" class="btn delete-recipe border-danger text-danger" :disabled="pending" @click="ask">
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7" />
     </svg>

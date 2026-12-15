@@ -61,6 +61,8 @@ func recipeError(c *gin.Context, err error) {
 		reject(c, 404, "NOT_FOUND", "指定した対象が見つかりません。")
 	case errors.Is(err, model.ErrVersion):
 		reject(c, 409, "VERSION_CONFLICT", "別の端末で変更されました。最新の内容を確認してください。")
+	case errors.Is(err, model.ErrMaterialInUse):
+		reject(c, 409, "MATERIAL_IN_USE", model.ErrMaterialInUse.Error())
 	case errors.Is(err, model.ErrName):
 		reject(c, 409, "NAME_CONFLICT", "この名前は登録済みです。候補を選び直すか、別の名前を入力してください。")
 	case errors.Is(err, model.ErrOutcomeUnknown):
@@ -71,6 +73,8 @@ func recipeError(c *gin.Context, err error) {
 }
 
 func registerRecipes(api *gin.RouterGroup, book *service.Book) {
+	registerMaterials(api, book)
+	api.PUT("/recipes/:id/favorite", setFavorite(book))
 	api.POST("/recipes", saveRecipe(book))
 	api.PATCH("/recipes/:id", saveRecipe(book))
 	api.DELETE("/recipes/:id", deleteRecipe(book))
@@ -98,11 +102,11 @@ func registerRecipes(api *gin.RouterGroup, book *service.Book) {
 		c.JSON(200, gin.H{"items": items})
 	})
 	api.GET("/recipes", func(c *gin.Context) {
-		q, ok := query(c, "q")
+		filter, ok := recipeFilter(c)
 		if !ok {
 			return
 		}
-		list, err := book.Recipes(c.Request.Context(), q.Get("q"))
+		list, err := book.Recipes(c.Request.Context(), filter)
 		if err != nil {
 			recipeError(c, err)
 			return

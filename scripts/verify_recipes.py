@@ -1,9 +1,10 @@
-"""第5段階の試験。新しい試験プロジェクトを1つだけ使い、開発DBには接続しない。"""
+"""第5・6段階の試験。新しい試験プロジェクトを1つだけ使い、開発DBには接続しない。"""
 
 import argparse
 import json
 from pathlib import Path
 import secrets
+from urllib.parse import urlencode
 
 from account import manage
 from app_db import CATEGORIES, environments, expected_data, initialize, start_app, verify_initial
@@ -57,11 +58,90 @@ def deletion(detail):
     return f"recipes/{detail['recipeId']}?{query}"
 
 
+def check_catalog(test, client):
+    get, call = client.get, client.call
+    catalog = get("materials")
+    materials = {m["name"]: m for m in catalog["items"]}
+    require(catalog["totalCount"] == len(materials) == 17 and "回復薬グレート" not in materials,
+            "素材の件数または完成品との区別が不正です。")
+    require(get("materials?" + urlencode({"q": "回復"}))["items"] == [materials["回復薬"]],
+            "素材の部分一致が不正です。")
+    herb_id = materials["薬草"]["itemId"]
+    potion = f"materials/{materials['回復薬']['itemId']}"
+    honey = f"materials/{materials['ハチミツ']['itemId']}"
+
+    def ids(**filters):
+        return [row["recipeId"] for row in get("recipes?" + urlencode(filters))["items"]]
+
+    require([len(ids(categoryId=i)) for i in range(1, 6)] == [4, 2, 2, 2, 2], "カテゴリの内訳が不正です。")
+    require(ids(q=" 回復薬 ") == [1, 2] and ids(q="回復薬", materialId=herb_id, categoryId=1) == [1]
+            and ids(q="回復薬") == [1, 2] and not ids(q="%"), "直接素材または部分一致の検索が不正です。")
+    require(test.sql("SELECT COUNT(DISTINCT created_at) FROM recipes") == "1" and
+            ids(sort="newest") == list(range(12, 0, -1)), "同時刻の新着順が不正です。")
+    path = "recipes/1/favorite"
+    before = get("recipes/1")
+    version = before["recipeVersion"]
+    result = call("PUT", path, 200, dict(recipeVersion=version, favorite=True))
+    require(result == dict(recipeId=1, recipeVersion=version + 1, favorite=True)
+            and get("recipes/1")["favorite"] and get("recipes?q=0")["favoriteCount"] == 1
+            and ids(q="回復薬", materialId=herb_id, categoryId=1, favoritesOnly="true", sort="newest") == [1],
+            "星またはマイリストと検索条件の組み合わせが不正です。")
+    call("PATCH", "recipes/1", 409, dict(versions(before), memo="旧版"))
+    require(call("PUT", path, 200, dict(recipeVersion=version + 1, favorite=True)) == result, "同値で版が変わりました。")
+    call("PUT", path, 409, dict(recipeVersion=version, favorite=False))
+    call("PUT", path, 200, dict(recipeVersion=version + 1, favorite=False))
+    require(not ids(favoritesOnly="true") and ids(q="回復薬") == [1, 2] and not get("recipes/1")["favorite"],
+            "星を外した後の一覧が不正です。")
+
+    original = get(potion)
+    version = original["itemVersion"]
+    require(original["usedByCount"] == 1 and [r["recipeId"] for r in original["recipes"]] == [1]
+            and original["recipes"][0]["ingredients"] == [dict(itemId=herb_id, name="薬草", quantity=1)],
+            "作り方と使用先が一致しません。")
+    require(call("DELETE", f"{potion}?itemVersion={version}", 409)["code"] == "MATERIAL_IN_USE",
+            "使用中の素材の削除を拒否しませんでした。")
+    require(call("PATCH", potion, 409, dict(itemVersion=version, name="ハチミツ"))["code"] == "NAME_CONFLICT",
+            "同名の別素材への変更を拒否しませんでした。")
+    renamed = call("PATCH", potion, 200, dict(itemVersion=version, name=" 回復薬・試験 "))
+    require(renamed["itemVersion"] == version + 1 and get("recipes/1")["product"]["name"] == "回復薬・試験"
+            and "回復薬・試験" in [i["name"] for i in get("recipes/2")["ingredients"]], "兼用名が共有されません。")
+    call("PATCH", potion, 200, dict(itemVersion=version + 1, name="回復薬"))
+
+    original = get(honey)
+    saved = original["sources"]
+    version = original["itemVersion"]
+    require(len(saved) == 2 and materials["ハチミツ"]["firstSource"] == saved[0] and original["usedByCount"] == 2,
+            "ハチミツの件数または先頭の入手先が不正です。")
+    sources = honey + "/sources"
+    call("POST", sources, 422, dict(itemVersion=version, note="　"))
+    added = call("POST", sources, 201, dict(itemVersion=version, note="購入"))
+    row = f"{sources}/{added['source']['sourceId']}"
+    require(added["itemVersion"] == version + 1, "追加で親の版が変わりません。")
+    call("DELETE", f"{potion}/sources/{added['source']['sourceId']}?itemVersion=1", 404)
+    call("PATCH", honey, 409, dict(itemVersion=version, name="競合"))
+    replaced = call("PUT", row, 200, dict(itemVersion=version + 1, areaNo=0))
+    require(replaced["source"] == dict(sourceId=added["source"]["sourceId"], fieldName=None, areaNo=0, note=None)
+            and replaced["itemVersion"] == version + 2, "入手先の置換またはエリア0が不正です。")
+    require(call("PUT", row, 200, dict(itemVersion=version + 2, areaNo=0)) == replaced, "同値で版が変わりました。")
+    call("DELETE", f"{row}?itemVersion={version + 2}", 204)
+    require(get(honey) == dict(original, itemVersion=version + 3), "他の入手先が変化しました。")
+    before = [get("recipes/2"), get("recipes/5")]
+    updated = call("PUT", f"{sources}/{saved[0]['sourceId']}", 200, dict(itemVersion=version + 3, note="変更した入手先"))
+    for recipe in before:
+        part = next(i for i in recipe["ingredients"] if i["name"] == "ハチミツ")
+        part.update(itemVersion=updated["itemVersion"], sources=[updated["source"], saved[1]])
+        require(get(f"recipes/{recipe['recipeId']}") == recipe, "使用先の入手先・必要個数・版が不正です。")
+    print("カテゴリ、AND検索、新着順、星、17素材、兼用名、入手先の個別更新と共有、版を確認しました。")
+
+
 def check_api(test, credentials):
     client = TestClient(test)
     get, call = client.get, client.call
     for method, path in (("GET", "categories"), ("GET", "items"), ("GET", "recipes"), ("GET", "recipes/1"),
-                         ("POST", "recipes"), ("PATCH", "recipes/1"), ("DELETE", "recipes/1")):
+                         ("POST", "recipes"), ("PATCH", "recipes/1"), ("DELETE", "recipes/1"),
+                         ("PUT", "recipes/1/favorite"), ("GET", "materials"), ("GET", "materials/1"),
+                         ("PATCH", "materials/1"), ("DELETE", "materials/1"), ("POST", "materials/1/sources"),
+                         ("PUT", "materials/1/sources/1"), ("DELETE", "materials/1/sources/1")):
         require(call(method, path, 401)["code"] == "SESSION_REQUIRED", "未認証の操作が拒否されません。")
     call("POST", "session", 201, credentials)
     require([c["name"] for c in get("categories")["items"]] == CATEGORIES, "固定カテゴリが一致しません。")
@@ -70,6 +150,7 @@ def check_api(test, credentials):
     require(initial["totalCount"] == 12 and initial["favoriteCount"] == 0 and
             [(r["recipeId"], r["name"], r["favorite"]) for r in initial["items"]] ==
             [(r[0], r[1], False) for r in expected], "一覧の順序・名前・星が不正です。")
+    check_catalog(test, client)
     great = get("recipes/2")
     recipe = get("recipes/1")
     parts = {i["name"]: i for i in great["ingredients"]}
@@ -90,6 +171,12 @@ def check_api(test, credentials):
     created = call("POST", "recipes", 201, alternate(2))
     require(created["recipeId"] == 13, "別配合が013になりません。")
     old = get("recipes/13")
+    methods = get(f"materials/{old['product']['itemId']}")["recipes"]
+    require([(r["recipeId"], r["ingredients"][0]["quantity"]) for r in methods] == [(1, 1), (13, 2)],
+            "複数の作り方の番号と個数が不正です。")
+    call("PUT", "recipes/13/favorite", 200, dict(recipeVersion=old["recipeVersion"], favorite=True))
+    old = get("recipes/13")
+    require(old["favorite"] and not get("recipes/1")["favorite"], "別配合の星が共有されました。")
     change = dict(versions(old), productChanges={"description": "共有の説明"}, outputQuantity=3, memo="個別メモ")
     require(call("PATCH", "recipes/13", 200, change)["recipeId"] == 13, "編集で番号が変わりました。")
     require(call("PATCH", "recipes/13", 409, change)["code"] == "VERSION_CONFLICT", "古い版での更新です。")
@@ -128,7 +215,27 @@ def check_api(test, credentials):
     restart_test_api(test)
     require(get("recipes/14") == moved, "試験APIの再起動後に編集結果が異なります。")
     call("GET", "recipes/13", 404)
+    check_unused_material(test, client, moved)
     print("初期一覧・明細、重複、013〜014、版、付け替え、同時保存・取消、削除後の保持を確認しました。")
+
+
+def check_unused_material(test, client, recipe):
+    get, call = client.get, client.call
+    product = recipe["product"]
+    path = f"materials/{product['itemId']}"
+    call("GET", path, 404)
+    created = call("POST", "recipes", 201, dict(product={"name": "使用先", "categoryId": 1}, outputQuantity=1,
+                                              ingredients=[dict(choice(product), quantity=1)]))
+    source = call("POST", path + "/sources", 201, dict(itemVersion=get(path)["itemVersion"], note="試験"))
+    call("DELETE", deletion(get(f"recipes/{created['recipeId']}")), 204)
+    material = get(path)
+    require(material["usedByCount"] == 0 and material["sources"] == [source["source"]], "未使用の素材が残りません。")
+    call("DELETE", f"{path}?itemVersion={material['itemVersion']}", 204)
+    call("GET", path, 404)
+    current = get("recipes/14")
+    require(current["ingredients"] == recipe["ingredients"] and current["product"]["name"] == product["name"]
+            and not current["product"]["isMaterial"] and current["product"]["recipeCount"] == 1
+            and test.sql("SELECT COUNT(*) FROM material_sources") == "18", "素材登録の削除範囲が不正です。")
 
 
 def check_browser(test, credentials):
@@ -143,7 +250,7 @@ def check_browser(test, credentials):
     require(result.get("passed") is True, f"ブラウザ試験に失敗しました。recipes_browser.cjs {int(result.get('line', 0))} 行")
     version = result["version"]
     require(all(part.isdecimal() for part in version.split(".")), "ブラウザ版を確認できません。")
-    print(f"Chromium {version} で一覧・登録・編集・削除・再登録、5幅、2画面の競合、401後の復帰を確認しました。")
+    print(f"Chromium {version} でレシピ、検索と星、素材と入手先の管理、詳細の往復、5幅、競合と401後の復帰を確認しました。")
 
 
 def check_memory(test):

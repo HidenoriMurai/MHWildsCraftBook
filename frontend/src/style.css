@@ -31,7 +31,16 @@ button:not(:disabled) {
 .book { @apply mx-auto w-full max-w-7xl flex-1 px-4 py-5 wrap-anywhere lg:px-12 lg:py-8; }
 .book h1, .book h2 { @apply font-serif text-[23px] leading-tight font-bold text-pine lg:text-[28px]; }
 .book h3 { @apply text-lg font-bold text-pine; }
-.reading { display: grid; gap: 24px; }
+.book-nav { @apply fixed inset-x-0 bottom-0 z-30 flex justify-evenly bg-pine py-1 font-bold lg:static lg:gap-5 lg:py-0; }
+.book-nav button { @apply min-h-11 min-w-20 rounded-lg px-3 hover:bg-white/10 focus-visible:outline-white; }
+.book-nav [aria-current] { @apply underline decoration-[#e4c584] decoration-2 underline-offset-8; }
+.reading { display: grid; gap: 24px; grid-template-columns: minmax(0,1fr); }
+@media (width < 1024px) {
+  html { scroll-padding-bottom: 5rem; }
+  .book-nav { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .book-nav.editing { display: none; }
+  .book:has(.reading) { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+}
 @media (min-width: 1024px) { .reading { grid-template-columns: minmax(0, 456fr) minmax(0, 704fr); } }
 .sheet, .entry { @apply rounded-2xl border border-[#d6dbce] bg-[#fffdf7] shadow-[0_3px_0_#14261a08]; }
 .sheet { @apply min-w-0 p-5 lg:p-7; }
@@ -40,6 +49,7 @@ button:not(:disabled) {
 .rule { @apply mt-6 mb-3 border-t border-pine/15 pt-5; }
 .btn { @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-pine px-4 py-2 font-semibold text-pine hover:bg-pine/10 disabled:opacity-60; }
 .btn.solid { @apply bg-pine text-white hover:bg-[#123c2c]; }
+.btn.border-danger { @apply border-danger text-danger hover:bg-danger/5; }
 .btn.remove { @apply border-danger bg-danger text-white; }
 .notice { @apply rounded-lg bg-[#fcf0cf] px-4 py-3 text-[#704800]; }
 .star { @apply text-2xl leading-none text-[#8b5d06]; }
@@ -55,6 +65,7 @@ button:not(:disabled) {
   scroll-margin-block: 6rem 12rem;
 }
 .editor input[role=combobox] { @apply pr-8; }
+.editor input::placeholder, .editor textarea::placeholder { @apply text-muted; }
 .editor input[readonly], .editor textarea[readonly], .editor select:disabled { @apply bg-pine/5 text-muted; }
 .editor [aria-invalid=true] { @apply border-danger; }
 .editor [aria-pressed=true] { @apply bg-pine text-white; }

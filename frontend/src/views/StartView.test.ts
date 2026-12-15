@@ -33,7 +33,7 @@ async function render(empty = false) {
   } as Detail
   let resolve!: (v: Detail) => void
   book.api.detail = vi.fn().mockImplementationOnce(() => new Promise<Detail>(r => { resolve = r })).mockResolvedValue(fixture)
-  const wrapper = mount(StartView, { attachTo: document.body, global: { plugins: [router], provide: { [bookKey as symbol]: book } } })
+  const wrapper = mount({ template: '<RouterView />' }, { attachTo: document.body, global: { plugins: [router], provide: { [bookKey as symbol]: book } } })
   await flushPromises()
   return { wrapper, book, resolve: (value: Detail) => resolve(value), fixture }
 }
@@ -64,7 +64,7 @@ it('削除を取り消すと要求は発生せず、確定後の二重操作も�
   const record = { ...fixture, recipeId: 1, product: { ...fixture.product, recipeCount: 1, isMaterial: true } }
   resolve(record)
   await flushPromises()
-  const trigger = wrapper.get('article button')
+  const trigger = wrapper.get('article .delete-recipe')
   await trigger.trigger('click')
   const dialog = wrapper.get('dialog')
   expect(dialog.text()).toContain('素材として残ります')
@@ -87,7 +87,7 @@ it('削除時に競合したら再取得まで確定させない', async () => {
   resolve(fixture)
   await flushPromises()
   book.api.remove = vi.fn().mockRejectedValue(new ApiError('VERSION_CONFLICT', '別の端末で変更されました。'))
-  await wrapper.get('article button').trigger('click')
+  await wrapper.get('article .delete-recipe').trigger('click')
   await wrapper.get('dialog .remove').trigger('click')
   await flushPromises()
   expect(wrapper.find('dialog .remove').exists()).toBe(false)
@@ -168,7 +168,7 @@ it('001〜012を星なしで表示し、別配合013を削除すると一覧の�
   })
   await flushPromises()
   expect(wrapper.findAll('.entry')).toHaveLength(12)
-  expect(wrapper.findAll('.entry [aria-label=星なし]')).toHaveLength(12)
+  expect(wrapper.findAll('.entry + .star[aria-pressed=false]')).toHaveLength(12)
   wrapper.findAll('.entry').forEach((entry, i) => {
     expect(entry.text()).toContain('No. ' + String(i + 1).padStart(3, '0'))
     expect(entry.text()).toContain(names[i])
@@ -176,7 +176,7 @@ it('001〜012を星なしで表示し、別配合013を削除すると一覧の�
   vi.mocked(book.api.list).mockResolvedValueOnce({ totalCount: 13, favoriteCount: 0, items: [...rows, { ...rows[0], recipeId: 13 }] })
   await router.push('/recipes/13')
   await flushPromises()
-  await wrapper.get('article button').trigger('click')
+  await wrapper.get('article .delete-recipe').trigger('click')
   await wrapper.get('dialog .remove').trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.path).toBe('/')
