@@ -32,6 +32,11 @@ def check_privileges(db):
     expected = [
         ["mhw_test", "categories", "SELECT"],
         ["mhw_test", "users", "SELECT"],
+        *[["mhw_test", table, right] for table in ("items", "products", "recipes")
+          for right in ("SELECT", "INSERT", "UPDATE", "DELETE")],
+        *[["mhw_test", "recipe_ingredients", right] for right in ("SELECT", "INSERT", "DELETE")],
+        ["mhw_test", "materials", "SELECT"], ["mhw_test", "materials", "INSERT"],
+        ["mhw_test", "material_sources", "SELECT"],
         *[["mhw_test", "sessions", privilege] for privilege in ("SELECT", "INSERT", "DELETE")],
     ]
     require(sorted(api) == sorted(expected), "APIのテーブル権限が不正です。")

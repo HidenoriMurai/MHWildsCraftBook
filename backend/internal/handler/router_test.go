@@ -14,7 +14,7 @@ import (
 
 func TestResponses(t *testing.T) {
 	var logs bytes.Buffer
-	r := New(slog.New(slog.NewJSONHandler(&logs, nil)), "test-origin", nil)
+	r := New(slog.New(slog.NewJSONHandler(&logs, nil)), "test-origin", nil, nil)
 	r.GET("/fail", func(*gin.Context) { panic("private-value") })
 	r.GET("/started", func(c *gin.Context) {
 		c.String(200, "done")

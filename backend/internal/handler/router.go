@@ -26,7 +26,7 @@ func reject(c *gin.Context, status int, code, message string, fields ...fieldErr
 	c.AbortWithStatusJSON(status, failure{code, message, fields})
 }
 
-func New(logger *slog.Logger, origin string, auth *service.Auth) *gin.Engine {
+func New(logger *slog.Logger, origin string, auth *service.Auth, book *service.Book) *gin.Engine {
 	router := gin.New()
 	router.RedirectTrailingSlash = false
 	router.Use(func(c *gin.Context) {
@@ -55,5 +55,6 @@ func New(logger *slog.Logger, origin string, auth *service.Auth) *gin.Engine {
 	protected := api.Group("", requireSession(auth))
 	protected.GET("/session", current)
 	protected.DELETE("/session", logout(auth))
+	registerRecipes(protected, book)
 	return router
 }

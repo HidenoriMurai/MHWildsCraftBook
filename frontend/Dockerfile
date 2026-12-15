@@ -8,6 +8,7 @@ COPY frontend/vue-check/package*.json ./vue-check/
 RUN npm --prefix vue-check ci --ignore-scripts --no-audit --engine-strict
 COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
 COPY frontend/src ./src
+COPY mock/assets /home/mock/assets
 
 FROM base AS check
 RUN npm run lint && npm run typecheck && npm test && npm run build

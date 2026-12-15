@@ -3,7 +3,7 @@ import { session, type Credentials } from '../api/session'
 
 type Phase = 'checking' | 'anonymous' | 'signing-in' | 'active' | 'signing-out' | 'retry-check' | 'retry-logout'
 
-export function useSession() {
+export function useSession(onLeave: () => void) {
   const phase = ref<Phase>('checking')
   const message = ref('')
   let generation = 0
@@ -69,6 +69,7 @@ export function useSession() {
 
   async function logout() {
     if (phase.value !== 'active' && phase.value !== 'retry-logout') return
+    onLeave()
     leaving = true
     const current = transition('signing-out')
     channel?.postMessage('leaving')
@@ -103,6 +104,7 @@ export function useSession() {
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('craftbook-session')
       channel.onmessage = ({ data }) => {
+        if (data === 'leaving' || data === 'signed-out') onLeave()
         if (data === 'leaving') {
           leaving = true
           transition('retry-check', '別のタブでログアウト中です。')
@@ -129,5 +131,9 @@ export function useSession() {
     window.removeEventListener('pageshow', resume)
   })
 
-  return { phase, message, check, login, logout }
+  function expire() {
+    if (phase.value === 'active') signedOut('ログインの有効期限が切れました。もう一度ログインしてください。')
+  }
+
+  return { phase, message, check, login, logout, expire }
 }
