@@ -1,4 +1,4 @@
-"""ローカルの開発用・試験用MySQLを準備・検査します。"""
+"""ローカルの開発・試験環境の準備、移行、起動と検査を行います。"""
 
 import argparse
 from dataclasses import dataclass
@@ -12,6 +12,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = Path.home() / ".config" / "mhwildscraftbook"
+APP_FIELDS = {"APP_ORIGIN", "API_PASSWORD_FILE", "MIGRATE_PASSWORD_FILE"}
 
 
 class SetupError(Exception):
@@ -66,6 +67,9 @@ class Environment:
             "MYSQL_ROOT_SECRET_FILE": str(self.directory / "mysql_root"),
             "TLS_CERT_FILE": str(self.directory / "server.crt"),
             "TLS_KEY_FILE": str(self.directory / "server.key"),
+            "APP_ORIGIN": "https://" + self.hostname + (":8443" if self.name == "development" else ""),
+            "API_PASSWORD_FILE": str(self.directory / "api_password"),
+            "MIGRATE_PASSWORD_FILE": str(self.directory / "migrate_password"),
         }
 
     def init(self):
@@ -86,9 +90,25 @@ class Environment:
             create(password, secrets.token_hex(32).encode())
             create(key, private_key)
             create(cert, certificate)
-        if not self.env_file.exists():
-            self.verify_files()
-            content = "".join(f"{key}={value}\n" for key, value in self.settings.items())
+        # The only upgrade is the exact stage-1 settings set. Preserve its bytes
+        # and never rotate credentials already used by a database.
+        existing = self.env_file.exists()
+        if existing:
+            require(not self.env_file.is_symlink() and self.env_file.is_file()
+                    and self.env_file.stat().st_nlink == 1, "環境ファイルの保存状態が不正です。")
+            text = self.env_file.read_text(encoding="utf-8")
+            if not self.validate_settings(text, allow_legacy=True):
+                return
+        for name in ("api_password", "migrate_password"):
+            if not (folder / name).exists():
+                create(folder / name, secrets.token_hex(32).encode())
+        self.verify_files()
+        content = "".join(f"{key}={value}\n" for key, value in self.settings.items()
+                          if not existing or key in APP_FIELDS)
+        if existing:
+            with self.env_file.open("a", encoding="utf-8") as f:
+                f.write(("" if text.endswith("\n") else "\n") + content)
+        else:
             create(self.env_file, content.encode())
 
     def verify_files(self):
@@ -98,8 +118,10 @@ class Environment:
                 path = Path(value)
                 require(not path.is_symlink() and path.is_file() and (path.stat().st_mode & 0o077) == 0,
                         f"{field} が未作成、または保存状態が不正です。")
-        password = (folder / "mysql_root").read_bytes()
-        require(re.fullmatch(rb"[0-9a-f]{64}", password), "MYSQL_ROOT_SECRET_FILE の形式が不正です。")
+        passwords = {(folder / name).read_bytes()
+                     for name in ("mysql_root", "api_password", "migrate_password")}
+        require(len(passwords) == 3 and all(re.fullmatch(rb"[0-9a-f]{64}", p) for p in passwords),
+                "DB認証ファイルの重複または形式エラーです。")
         cert, key = folder / "server.crt", folder / "server.key"
         run(["openssl", "verify", "-CAfile", cert, "-no-CApath", "-no-CAstore",
              "-check_ss_sig", "-purpose", "sslserver", "-verify_hostname", self.hostname, cert],
@@ -107,9 +129,9 @@ class Environment:
         public = run(["openssl", "x509", "-in", cert, "-pubkey", "-noout"], "証明書の検査")
         require(public == run(["openssl", "pkey", "-in", key, "-passin", "pass:", "-pubout"],
                               "TLS秘密鍵の検査"), "TLS証明書と秘密鍵が一致しません。")
-        return password, public
+        return passwords, public
 
-    def validate_settings(self, text):
+    def validate_settings(self, text, *, allow_legacy=False):
         expected = self.settings
         # Accept only the literal settings produced by init. Never source or eval an env file.
         seen = set()
@@ -121,9 +143,11 @@ class Environment:
             require(field not in seen, f"{field} が重複しています。")
             require(value == expected[field], f"{field} が対象環境と一致しません。")
             seen.add(field)
+        legacy = allow_legacy and seen == expected.keys() - APP_FIELDS
         for field, value in expected.items():
-            require(field in seen, f"{field} が不足しています。")
+            require(field in seen or legacy, f"{field} が不足しています。init を確認してください。")
             require(os.environ.get(field, value) == value, f"{field} のシェル上書きが不正です。")
+        return legacy
 
     def validate(self):
         require(self.env_file.is_file() and not self.env_file.is_symlink(),
@@ -139,7 +163,9 @@ class Environment:
         ], f"{self.name} の{label}", data=data, env={**os.environ, **self.settings})
 
     def check_compose(self):
-        config = json.loads(self.compose("config", "--format", "json", label="Compose設定検査"))
+        config = json.loads(self.compose("--profile", "tools", "config", "--format", "json",
+                                         label="Compose設定検査"))
+        self.check_app(config)
         db = config["services"]["db"]
         network = config["networks"]["database"]
         require(re.fullmatch(r"mysql:9\.7\.4@sha256:[0-9a-f]{64}", db["image"]),
@@ -168,6 +194,41 @@ class Environment:
         else:
             require(mounts[0]["type"] == "tmpfs", "試験DBには一時保存領域が必要です。")
 
+    def check_app(self, config):
+        services = config["services"]
+        expected = {
+            "api": ({"web", "database"}, {"api_password": "API_PASSWORD_FILE"}),
+            "migrate": ({"database"}, {"migrate_password": "MIGRATE_PASSWORD_FILE"}),
+            "frontend": ({"web"}, {}),
+            "nginx": ({"web"}, {"server_cert": "TLS_CERT_FILE", "server_key": "TLS_KEY_FILE"}),
+        }
+        require(set(services) == set(expected) | {"db"} and
+                config["networks"]["web"]["name"] == self.project + "_web"
+                and not config["networks"]["web"].get("external"), "アプリ構成が不正です。")
+        settings = self.settings
+        for name, (networks, secrets_by_name) in expected.items():
+            app = services[name]
+            require(set(app["networks"]) == networks, f"{name} のネットワークが不正です。")
+            ports = app.get("ports", [])
+            if name == "nginx" and self.name == "development":
+                require(len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1"
+                        and str(ports[0]["published"]) == "8443" and ports[0]["target"] == 443,
+                        "開発用の公開先が不正です。")
+            else:
+                require(not ports, f"{name} にポート公開があります。")
+            mounts = {s["source"]: s["target"] for s in app.get("secrets", [])}
+            require(mounts == {s: "/run/secrets/" + s for s in secrets_by_name}
+                    and all(config["secrets"][s]["file"] == settings[field]
+                            for s, field in secrets_by_name.items()), f"{name} の認証ファイルが不正です。")
+            values = {}
+            if name in ("api", "migrate"):
+                values = {k: settings[k] for k in ("APP_ENV", "DB_NAME", "DB_HOST", "DB_PORT")}
+                values["DB_USER"] = settings["DB_NAME"] + "_" + name
+                values["DB_PASSWORD_FILE"] = "/run/secrets/" + name + "_password"
+                if name == "api":
+                    values["APP_ORIGIN"] = settings["APP_ORIGIN"]
+            require(app.get("environment", {}) == values, f"{name} の設定が不正です。")
+
     def verify_runtime(self):
         # --no-recreate preserves a running development DB. Verify its actual mounts as well.
         container = self.compose("ps", "-q", "db", label="起動状況の確認").decode().strip()
@@ -192,6 +253,7 @@ class Environment:
 
     def sql(self, statement):
         return self.compose("exec", "-T", "db", "bash", "/opt/mhw/mysql_client.sh",
+                            "--default-character-set=utf8mb4",
                             data=statement.encode(), label="DB接続・SQL確認").decode().strip()
 
     def identify(self):
@@ -214,11 +276,11 @@ def check(dev, test):
             "Composeプロジェクトの指定が不正です。")
     for field in ("COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "COMPOSE_ENV_FILES", "COMPOSE_REMOVE_ORPHANS",
                   "DOCKER_HOST", "MYSQL_ROOT_PASSWORD", "MYSQL_ROOT_PASSWORD_FILE",
-                  "MYSQL_DATABASE", "DB_PASSWORD_FILE", "DATABASE_URL"):
+                  "MYSQL_DATABASE", "DB_USER", "DB_PASSWORD_FILE", "DATABASE_URL", "COMPOSE_PROFILES"):
         require(field not in os.environ, f"{field} はシェルから指定できません。")
     dev_password, dev_public = dev.validate()
     test_password, test_public = test.validate()
-    require(dev_password != test_password and dev_public != test_public,
+    require(set(dev_password).isdisjoint(test_password) and dev_public != test_public,
             "環境間で認証情報が共有されています。")
     endpoint = run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
                    "Docker接続先の確認")

@@ -55,9 +55,9 @@ MHWildsCraftBook/
 │   │   └── config/        実行環境ごとの設定の取得と検証
 │   └── migrations/        版を付けたスキーマ変更と初期データ投入
 ├── compose.yaml           開発・試験用の共通サービス
-├── compose.dev.yaml       開発データの保持。後続段階でNginxだけをMacに公開
+├── compose.dev.yaml       開発データの保持。NginxだけをMacのループバックに公開
 ├── compose.test.yaml      試験用の一時DB。後続段階で試験ブラウザを追加
-├── scripts/               環境別の初期化・検査・起動とコンテナ内のSQL確認
+├── scripts/               環境別の初期化・検査・起動と移行、実DB検証
 ├── infra/
 │   ├── nginx/             各環境のHTTPSと画面・APIの振り分け
 │   └── terraform/         ネットワーク、EC2、RDSなどの定義
@@ -238,7 +238,7 @@ sequenceDiagram
 
 ## 6. 環境と運用
 
-- [開発・試験](development-environment.md)ではMac上のDocker ComposeでMySQLを起動する。開発用の名前付きボリュームと試験ごとの一時DBはプロジェクトとネットワークを分ける。Nginx、Vite、Goは段階2で追加する。[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)は設計書とテストケースの対応、リンク、Composeを含む設定、フックを検証する。
+- [開発・試験](development-environment.md)ではDocker ComposeでNginx、Vite、Go、MySQLを動かす。開発用の名前付きボリュームと試験ごとの一時DBはプロジェクトとネットワークを分ける。移行は `cmd/migrate` が実行し、API起動時には接続とDB設定だけを確認する。[CI](quality/project.md#9-pr-の自動検証とローカルでの確認)では文書・設定と設計の検査に加え、画面・APIと実DBでの移行を検証する。
 - 配置する成果物はVueのビルド結果とGoの実行ファイル。Terraformで管理するAWSリソースの変更は別に扱う。スキーマの変更と[初期データの投入](database.md#7-初期データの投入)は版を管理して適用し、通常のサーバー起動から切り離す。
 - [AWSの実演環境](infrastructure.md)は準備から原則6時間。EC2とRDSそれぞれに停止を予約する。公開前にバックアップと旧版との互換性、公開後にログイン、一覧、保存、再取得と[監視値](operations/monitoring.md)を確認する。
 - [復旧時](operations/recovery.md)は同じ実演の変更を守る。実演終了後は[リリース確認表](operations/release-checklist.md)に従って本人の承認後に撤去し、次回は空のDBへ初期12件を投入する。

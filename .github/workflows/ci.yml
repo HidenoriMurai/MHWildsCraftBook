@@ -44,3 +44,36 @@ jobs:
         run: |
           test -f ci/test_design.py
           python3 -I -B -S -m unittest discover -s ci -p 'test_design.py' -v
+
+  frontend:
+    name: 画面の静的解析・型検査・テスト・ビルド
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --progress=plain --target check -f frontend/Dockerfile .
+
+  backend:
+    name: APIと移行処理の静的解析・テスト・ビルド
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --progress=plain --target check -f backend/Dockerfile .
+
+  database:
+    name: MySQLの移行・変更保持・ロールバックとコンテナ起動
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ジョブ内だけの設定を作成
+        run: python3 -B scripts/local_env.py init
+      - name: 独立した試験DBで正常系・異常系を検査
+        run: python3 -B -u scripts/verify_db.py

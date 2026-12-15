@@ -4,21 +4,33 @@
 
 初版では画面にVue 3とTypeScript、REST APIにGoとGin、データベースにMySQLを採用します。AWSのインフラはTerraformで管理します。
 
-**現在は開発用・試験用のMySQLをMacで起動できます。** 画面は[操作モック](#操作モックを試す)で試せます。アプリ本体やレシピの初期投入は後続の段階で実装します。AWSは課題を実演する間だけ使い、準備を含め原則6時間、無料枠に頼らず1回1ドル・月12ドル以内を目指します。
+**現在は第3段階まで実装しています。** MacのDocker ComposeでVueの起動確認画面、GoのAPI、Nginx、MySQLを起動できます。初期レシピ12件はDBに保存します。ログインは第4段階、一覧と詳細は第5段階で実装します。画面の操作は[操作モック](#操作モックを試す)で試せます。
 
-## ローカルのMySQLを起動する
+## ローカルで起動する
 
 Docker DesktopでLinuxコンテナを利用できる状態にし、Python 3.9以上とOpenSSL 3を使ってリポジトリのルートから実行します。
 
 ```sh
 python3 scripts/local_env.py init
-python3 scripts/local_env.py check
 python3 scripts/local_env.py up
 ```
 
-初回の `init` で環境別の設定と証明書を作ります。既存のファイルやMacの信頼設定は変更しません。2回目以降は `up` で設定を検査し、開発用DBを起動できます。データは名前付きボリュームに保持し、MacにDBのポートを公開しません。
+第1段階の環境でも一度 `init` を実行します。既存の設定値や証明書、DBのデータを保持し、追加項目と用途別の認証ファイルを補います。Macの信頼設定は変更しません。
 
-分離を確認するときは、開発用DBの起動後に `python3 scripts/local_env.py smoke` を実行します。**実行ごとに新しい試験用DBが起動し、確認後も稼働します。** 表示される試験プロジェクト名を控えてください。確認内容と終了時の注意点は[開発環境設計書](docs/development-environment.md#4-初回の準備と日々の作業)にまとめています。
+**開発DBが空のときだけ**、試験を実行してから初期化します。試験は実行ごとに独立した2環境を作り、確認後も稼働します。[試験環境の扱い](docs/development-environment.md#4-初回の準備と日々の作業)を確認し、表示されるプロジェクト名を控えてください。
+
+```sh
+python3 -B -u scripts/verify_db.py && python3 -B scripts/app_db.py migrate
+```
+
+初期化後は次の2コマンドで起動できます。通常起動では初期データを再投入しません。
+
+```sh
+python3 scripts/local_env.py up
+python3 -B scripts/app_db.py start
+```
+
+開発用の入口はローカルのHTTPS（8443番）です。Nginxだけをループバックに公開します。自己署名証明書を使うため、環境によってはブラウザに警告が出ます。証明書検証を有効にしたままの[疎通確認](docs/development-environment.md#4-初回の準備と日々の作業)を利用できます。
 
 ## 操作モックを試す
 
@@ -45,6 +57,8 @@ python3 scripts/local_env.py up
 データ操作と画面表示の自動テストは、Node.jsを利用できる環境でリポジトリのルートから `node --test mock/tests/*.test.js` で実行できます。
 
 ## 設計資料
+
+AWSは実演の間だけ使用し、準備を含め原則6時間、無料枠に頼らず1回1ドル・月12ドル以内を目指します。
 
 - [開発計画書](docs/development-plan.md)で、環境構築から実演までの10段階と各段階の完了条件を確認できます。
 - [初期データ定義書](docs/initial-data.md)に、初回登録する12件の配合・効果と、素材17種類の入手先を出典付きでまとめています。
