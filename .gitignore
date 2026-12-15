@@ -13,6 +13,12 @@ Thumbs.db
 .env.*
 !.env.example
 !.env.*.example
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+__pycache__/
 
 # Dependencies
 node_modules/

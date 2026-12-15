@@ -20,6 +20,11 @@ jobs:
       - name: 設定ファイルと Python の構文を確認
         run: python3 -I -B -S ci/test_repository.py -v ConfigurationTests
 
+      - name: 開発用・試験用のCompose構成と起動前の検査を確認
+        run: |
+          bash -n scripts/mysql_client.sh
+          python3 -I -B -S ci/test_local_env.py -v
+
       - name: Markdown の相対リンクを確認
         run: python3 -I -B -S ci/test_docs.py -v
 

@@ -1,0 +1,36 @@
+services:
+  db:
+    image: mysql:9.7.4@sha256:2649e23cc0ddb47550b1d4159662390e43a2326a190ae40365479ef94bded9c0
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_bin
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?DB_NAME is required}
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root
+    secrets:
+      - mysql_root
+    configs:
+      - source: mysql_client
+        target: /opt/mhw/mysql_client.sh
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "bash", "/opt/mhw/mysql_client.sh", "--execute=SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 18
+
+networks:
+  database:
+    internal: true
+
+secrets:
+  mysql_root:
+    file: ${MYSQL_ROOT_SECRET_FILE:?MYSQL_ROOT_SECRET_FILE is required}
+
+configs:
+  mysql_client:
+    file: ./scripts/mysql_client.sh

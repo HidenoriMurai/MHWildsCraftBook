@@ -4,7 +4,21 @@
 
 初版では画面にVue 3とTypeScript、REST APIにGoとGin、データベースにMySQLを採用します。AWSのインフラはTerraformで管理します。
 
-**現在は設計と操作モックの段階です。** 開発・試験はMac上のDocker Composeで行い、課題を実演する間だけAWSに公開する計画です。準備を含め原則6時間、無料枠に頼らず1回1ドル・月12ドル以内を目指します。
+**現在は開発用・試験用のMySQLをMacで起動できます。** 画面は[操作モック](#操作モックを試す)で試せます。アプリ本体やレシピの初期投入は後続の段階で実装します。AWSは課題を実演する間だけ使い、準備を含め原則6時間、無料枠に頼らず1回1ドル・月12ドル以内を目指します。
+
+## ローカルのMySQLを起動する
+
+Docker DesktopでLinuxコンテナを利用できる状態にし、Python 3.9以上とOpenSSL 3を使ってリポジトリのルートから実行します。
+
+```sh
+python3 scripts/local_env.py init
+python3 scripts/local_env.py check
+python3 scripts/local_env.py up
+```
+
+初回の `init` で環境別の設定と証明書を作ります。既存のファイルやMacの信頼設定は変更しません。2回目以降は `up` で設定を検査し、開発用DBを起動できます。データは名前付きボリュームに保持し、MacにDBのポートを公開しません。
+
+分離を確認するときは、開発用DBの起動後に `python3 scripts/local_env.py smoke` を実行します。**実行ごとに新しい試験用DBが起動し、確認後も稼働します。** 表示される試験プロジェクト名を控えてください。確認内容と終了時の注意点は[開発環境設計書](docs/development-environment.md#4-初回の準備と日々の作業)にまとめています。
 
 ## 操作モックを試す
 
@@ -34,7 +48,7 @@
 
 - [開発計画書](docs/development-plan.md)で、環境構築から実演までの10段階と各段階の完了条件を確認できます。
 - [初期データ定義書](docs/initial-data.md)に、初回登録する12件の配合・効果と、素材17種類の入手先を出典付きでまとめています。
-- [開発環境設計書](docs/development-environment.md)に、構築後の起動手順、ローカルHTTPS、開発用と試験用のDBの分け方をまとめています。
+- [開発環境設計書](docs/development-environment.md)に、MySQLの起動手順、ローカルHTTPSの準備、開発用と試験用のDBの分け方をまとめています。
 - [インフラ詳細・運用設計書](docs/infrastructure.md)では、EC2・RDSの構成、固定IPでのHTTPS、費用の計算と自動停止を説明します。[リリース確認表](docs/operations/release-checklist.md)から[監視](docs/operations/monitoring.md)・[復旧](docs/operations/recovery.md)・撤去と翌日の請求確認までたどれます。
 - [機能索引と総合テスト設計書](docs/quality/test-design.md)から、21機能の詳細設計・品質仕様と、完成条件19項目の確認手順を探せます。
 - [PRの自動検証とローカルでの確認](docs/quality/project.md#9-pr-の自動検証とローカルでの確認)では、設計書の対応漏れやリンク切れを検出する手順を説明します。

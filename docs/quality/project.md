@@ -147,15 +147,17 @@ flowchart TD
 | 検証 | 対象 |
 | --- | --- |
 | 設定と構文 | `.codex/hooks.json` の構文と両フックの登録、`.codex/skills/` と `.github/workflows/` の YAML、`.codex/hooks/` と `ci/` の Python。 |
+| ローカル開発環境 | `bash -n scripts/mysql_client.sh` と `python3 -I -B -S ci/test_local_env.py -v`。ダミー設定で開発・試験のComposeファイルを展開し、誤設定の拒否、初期化時の既存設定保護、書き込み先の分離を検査する。実際の環境ファイル・認証情報は使わず、コンテナを起動しない。 |
 | ドキュメント | Git 管理下の Markdown にあるインライン形式の相対リンクと、`#` で始まる見出しへのリンク。外部 URL にはアクセスしない。 |
 | 機能定義・品質仕様 | 要件とファイル名・表題の一致、相互リンク、テンプレートの必須節、未記入、条件IDとケースIDの形式・重複・対応漏れ。 |
 | 総合テスト | 機能索引・詳細設計・品質仕様とAPI操作の対応、画面番号・テーブルの網羅、完成条件の対応漏れ、関連ケースの存在とリンク先の節。 |
 | API・画面資料 | API設計書のJSON例の構文とコードブロックの終端、UI/UX設計書とワイヤーフレームの参照、SVGのXML構文・内部参照。描画とレイアウトは目視確認する。 |
 | フック | Codex の認証・HTTP 設定を伴う作業ブランチへの通常の push が通り、設定の不足・重複、ヘルパーの不一致、main 宛てや強制 push は拒否されること。変更の破棄や環境ファイル・作業メモのコミットを防ぐ判定。模擬入力を使い、実際の push や認証ヘルパーの実行、変更の破棄、環境ファイルの読み取りは行わない。 |
 
-Git、Python 3.9 以上、Ruby（標準の YAML ライブラリを含む）が使える環境で、リポジトリのルートから実行する。新しい文書やリンク先は Git に追加してから確認する。
+Git、Python 3.9 以上、Ruby（標準の YAML ライブラリを含む）、Bash、Docker Compose が使える環境で、リポジトリのルートから実行する。新しい文書やリンク先は Git に追加してから確認する。
 
 ```sh
+bash -n scripts/mysql_client.sh
 python3 -I -B -S -m unittest discover -s ci -v
 ```
 
@@ -165,7 +167,7 @@ python3 -I -B -S -m unittest discover -s ci -v
 python3 -I -B -S -m unittest discover -s ci -p 'test_design.py' -v
 ```
 
-現時点のCIが確認するのは設計資料・設定・検査処理まで。開発環境の構築後、以下を手元で実行できる段階で順次追加する。
+実際の証明書とMySQLの確認は[ローカルでの起動と分離検証](../development-environment.md#4-初回の準備と日々の作業)で行う。以下は手元で実行できる段階で順次CIに追加する。
 
 | 対象 | 追加予定の検証 |
 | --- | --- |
