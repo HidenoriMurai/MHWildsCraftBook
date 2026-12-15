@@ -10,13 +10,13 @@
 
 ```mermaid
 flowchart TD
-    A["Vue / TypeScript"] -->|同一ドメインのREST API| B["Handler層"]
+    A["Vue / TypeScript"] -->|同一オリジンのREST API| B["Handler層"]
     B -->|入力と本人情報| C["Service層"]
     C -->|データの取得・保存を依頼| D["Repository層"]
     D -->|SQL| E[("MySQL")]
 ```
 
-矢印は処理の呼び出し方向を示す。3層は1つのGoプロセスで動く。公開環境ではEC2上のNginxがHTTPSを受け付け、Vueの静的ファイルを配信し、APIへの要求をGoに転送する。非公開のRDSに接続するのはサーバー側だけとする。
+矢印は処理の呼び出し方向を示す。3層は1つのGoプロセスで動く。実演時だけEC2上のNginxが固定IPでHTTPSを受け付け、Vueの静的ファイルを配信し、APIへの要求をGoに転送する。非公開のRDSに接続するのはサーバー側だけとする。
 
 | 担当 | 入力から出力までの責務 |
 | --- | --- |
@@ -45,6 +45,7 @@ MHWildsCraftBook/
 │       └── types/         API入出力と画面で扱う値の型
 ├── backend/
 │   ├── cmd/api/           設定の読み込み、各層の組み立て、APIの起動
+│   ├── cmd/account/       本人用アカウントの管理
 │   ├── internal/
 │   │   ├── handler/       リクエストの受付とHTTP応答
 │   │   ├── service/       業務ルールとトランザクションの範囲
@@ -53,7 +54,11 @@ MHWildsCraftBook/
 │   │   ├── middleware/    セッション確認、CSRF対策などの共通処理
 │   │   └── config/        実行環境ごとの設定の取得と検証
 │   └── migrations/        版を付けたスキーマ変更と初期データ投入
+├── compose.yaml           開発・試験用の共通サービス
+├── compose.dev.yaml       Macへの公開と開発データの保持
+├── compose.test.yaml      試験用のDBとブラウザ
 ├── infra/
+│   ├── nginx/             各環境のHTTPSと画面・APIの振り分け
 │   └── terraform/         ネットワーク、EC2、RDSなどの定義
 ├── docs/                  要件、設計、機能定義、品質・運用手順
 └── ci/                    リポジトリの自動検証
@@ -232,7 +237,8 @@ sequenceDiagram
 
 ## 6. 環境と運用
 
-- 開発時はDocker ComposeでアプリとMySQLを起動し、テスト用データを公開環境から分離する。[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)は設計書とテストケースの対応、リンク、設定、フックを検証する。アプリの型検査、静的解析、テスト、ビルドは環境構築後に追加する。
+- [開発・試験](development-environment.md)ではMac上のDocker ComposeでNginx、Vite、Go、MySQLを起動する。試験は別のComposeプロジェクトとDBを使う。[現在のCI](quality/project.md#9-pr-の自動検証とローカルでの確認)は設計書とテストケースの対応、リンク、設定、フックを検証する。アプリの型検査、静的解析、テスト、ビルドは環境構築後に追加する。
 - 配置する成果物はVueのビルド結果とGoの実行ファイル。Terraformで管理するAWSリソースの変更は別に扱う。スキーマの変更と[初期データの投入](database.md#7-初期データの投入)は版を管理して適用し、通常のサーバー起動から切り離す。
-- 公開前にDBのバックアップと旧版との互換性を確認する。公開後はログイン、一覧、保存、再取得とエラー状況を確認する。復旧時はデータを維持できる版を選ぶ。監視と復旧の詳細は[リリース確認表](operations/release-checklist.md)に沿って公開前に整備する。
+- [AWSの実演環境](infrastructure.md)は準備から原則6時間。EC2とRDSそれぞれに停止を予約する。公開前にバックアップと旧版との互換性、公開後にログイン、一覧、保存、再取得と[監視値](operations/monitoring.md)を確認する。
+- [復旧時](operations/recovery.md)は同じ実演の変更を守る。実演終了後は[リリース確認表](operations/release-checklist.md)に従って本人の承認後に撤去し、次回は空のDBへ初期12件を投入する。
 - 層の担当や処理順が変わったときは該当する図と表を更新する。データの持ち方や利用者から見える動作が変わる場合は、DB設計・要件・対応する機能定義と品質仕様も照合する。

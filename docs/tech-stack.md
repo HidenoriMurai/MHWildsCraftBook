@@ -6,12 +6,15 @@
 
 ## 1. システム構成
 
+[開発と試験](development-environment.md)はMacのDocker Composeで行う。以下は[課題を実演する間だけのAWS構成](infrastructure.md)である。独自ドメインを取得せず、準備を含めて原則6時間、1回1米ドル・月12米ドル以内を目指す。
+
 ```mermaid
 flowchart TD
     Browser["PC・スマートフォンのブラウザ"]
     Terraform["Terraform"]
 
-    subgraph AWS["AWS"]
+    subgraph AWS["AWS 東京リージョン"]
+        IP["実演用のElastic IP"]
         subgraph Network["VPC"]
             subgraph Public["パブリックサブネット"]
                 subgraph App["EC2 / Ubuntu Server"]
@@ -29,7 +32,8 @@ flowchart TD
         State["非公開のS3バケット"]
     end
 
-    Browser <-->|HTTPS| Web
+    Browser <-->|HTTPS| IP
+    IP <--> Web
     API -->|SQL| DB
     Terraform -.->|インフラを管理| Network
     Terraform -.->|Stateを保存・ロック| State
@@ -37,7 +41,7 @@ flowchart TD
 
 ### 画面とAPIの連携
 
-Nginxが同一ドメインで画面とAPIのリクエストを受け付ける。ブラウザはNginxが配信する静的ファイルを読み込み、Vueのシングルページアプリケーション（SPA）を実行する。画面とAPIはJSONでデータをやり取りする。
+Nginxが同一オリジンで画面とAPIのリクエストを受け付ける。実演では固定IPに対応する証明書を使う。ブラウザはNginxが配信する静的ファイルを読み込み、Vueのシングルページアプリケーション（SPA）を実行する。画面とAPIはJSONでデータをやり取りする。
 
 例えば、PCでレシピに星を付けると、VueがAPIに登録を依頼する。Go側でログイン状態と入力を確認し、MySQLに保存する。スマートフォンで一覧を開き直すと、APIから最新のお気に入りを取得できる。
 
@@ -113,7 +117,7 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 
 ## 3. Terraformで管理するAWSリソース
 
-個人利用を前提に、初版はEC2を1台、RDSをシングルAZ構成とする。[AWS公式の構成例](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.Scenarios.html)に沿って、RDSはインターネットに公開せず、同じVPC内のEC2からだけ接続できるようにする。
+実演時はEC2を1台、RDSをシングルAZ構成とする。[AWS公式の構成例](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.Scenarios.html)に沿って、RDSはインターネットに公開せず、同じVPC内のEC2からだけ接続できるようにする。
 
 構築前に、対象リージョンで[MySQL 9.7.4に対応するDBインスタンス](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.RegionSupport.html)を調べ、小型インスタンスの有無と料金を確認する。
 
@@ -123,13 +127,16 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 | Subnet | EC2用のパブリックサブネットとRDS用のプライベートサブネット |
 | Internet Gateway・Route Table | パブリックサブネットからインターネットへの経路 |
 | Security Group | EC2への通信と、EC2からRDSへの接続制限 |
-| EC2 | NginxとGoのAPIを実行するサーバー |
-| Elastic IP | EC2の固定パブリックIPアドレス |
+| EC2・EBS | NginxとGoのAPIを実行するサーバーと暗号化ディスク |
+| Elastic IP | 実演期間中に使う固定パブリックIPアドレス |
 | RDS | MySQLの実行環境 |
-| IAM Role | EC2が必要なAWSリソースにアクセスするための権限 |
-| S3 | Terraformの状態ファイル（State）の保存先 |
+| IAM Role | EC2の実行権限と対象を限定した停止予約の実行権限 |
+| EventBridge Scheduler | EC2とRDSそれぞれに対する一度限りの停止予約 |
+| S3 | 実演環境と分けて管理するTerraformの状態ファイル（State）の保存先と、別の一時配布用バケット |
 
 Stateは非公開のS3バケットに保存し、暗号化とバージョニングを有効にする。同時更新を防ぐため、[S3バックエンドのネイティブロック](https://developer.hashicorp.com/terraform/language/backend/s3)を使う。
+
+管理接続にはSession Manager、DBの認証情報にはSecrets Managerを使う。CloudWatchの標準指標とAWS Budgetsの通知で[稼働と費用を確認](operations/monitoring.md)する。停止後も保管料金が残るため、終了時は[承認を受けて撤去し、翌日に請求を確認](operations/release-checklist.md#撤去と翌日の確認)する。
 
 ## 4. バージョンの固定と更新
 
