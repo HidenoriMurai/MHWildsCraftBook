@@ -94,8 +94,9 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 | [Terraform AWS Provider](https://github.com/hashicorp/terraform-provider-aws/releases/tag/v6.75.0) | 6.75.0 | TerraformからAWSリソースを管理する |
 | [Ubuntu Server](https://releases.ubuntu.com/26.04/) | 26.04 LTS | EC2のOSに長期サポート版を使う |
 | [Nginx](https://nginx.org/en/download.html) | 1.30.9 Stable | HTTPSの受付、静的ファイルの配信、APIへの転送を担う |
-| [Docker Engine](https://docs.docker.com/engine/release-notes/29/) | 29.10.2 | ローカルでコンテナを実行する |
+| [Docker Engine](https://docs.docker.com/engine/release-notes/29/) | 29.10.2（設計基準）、29.10.1（Mac実測） | 段階1は既存のDocker Desktop 4.102.0を使い、開発用・試験用MySQLの起動と分離を確認 |
 | [Docker Compose](https://github.com/docker/compose/releases/tag/v5.8.1) | 5.8.1 | アプリとMySQLを含む開発環境を再現する |
+| Python・OpenSSL | 3.9.6・3.6.4（Mac実測） | Python標準ライブラリで環境を準備し、OpenSSLで環境別の証明書を生成・検査する |
 | [Certbot](https://github.com/certbot/certbot/releases/tag/v5.11.0) | 5.11.0 | HTTPS用の証明書を取得・更新する |
 | GitHub Actions | マネージドサービス | プルリクエストの変更を自動検証する |
 
@@ -152,6 +153,6 @@ Stateは非公開のS3バケットに保存し、暗号化とバージョニン�
 | Terraform | `versions.tf`・`.terraform.lock.hcl` |
 | Docker | `Dockerfile`・`compose.yaml` |
 
-- Dockerイメージにはバージョンを明示し、可変の `latest` タグは使わない。
+- Dockerイメージにはバージョンを明示し、可変の `latest` タグは使わない。[公式MySQL 9.7.4](https://hub.docker.com/_/mysql) は `compose.yaml` にタグとマルチアーキテクチャ用ダイジェストを記載する。更新時はLinuxのARM64とAMD64の両方を含むことを照合し、[開発用・試験用の起動](development-environment.md#4-初回の準備と日々の作業)を確認する。
 - Terraformの[依存関係ロックファイル](https://developer.hashicorp.com/terraform/language/files/dependency-lock)には、選択したプロバイダーのバージョンが記録される。このファイルはGitで管理する。
 - Terraform State、環境変数の実値、認証情報はGit管理対象外とする。

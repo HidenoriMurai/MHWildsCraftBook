@@ -1,8 +1,8 @@
 # MHWildsCraftBook 開発環境設計書
 
-**MacとDocker Composeだけで、画面からMySQLへの保存・再取得までを確認する。** 開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。外出先からの実機確認は[実演用のAWS環境](infrastructure.md)で行う。
+**段階1では、Mac上で開発用と試験用のMySQLを独立して起動する。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)に沿って、設定、証明書、DBの分離を確認できる。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
 
-本書のアプリ構成、ファイル名、起動コマンドは**次工程で実装する設計**。現時点で試せるのは[操作モック](../README.md#操作モックを試す)と[既存の自動検査](quality/project.md#9-pr-の自動検証とローカルでの確認)である。
+次の図とサービス表は[初版の完成時の構成](development-plan.md)を示す。現在のサービスは `db` のみ。画面は[操作モック](../README.md#操作モックを試す)で試せる。外出先での実機確認には[実演用のAWS環境](infrastructure.md)を使う。
 
 ## 1. 開発と試験の分け方
 
@@ -32,7 +32,7 @@ flowchart TD
 | `nginx` | 443 | 開発時だけMacのループバックの8443番へ公開。試験時はPlaywrightが内部から接続する |
 | `frontend` | 5173 | ViteでVueを配信。Nginxが開発時の変更通知用WebSocketも中継する |
 | `api` | 8080 | GinがNginxからの要求を受け、同じプロジェクトのDBを使う |
-| `db` | 3306 | MySQL。開発データは名前付きボリュームで保持し、試験用領域は実行ごとに分ける |
+| `db` | 3306 | MySQL。Macにポートを公開しない。開発用は名前付きボリューム、試験用は実行ごとに独立した512 MiB上限の `tmpfs` を使う |
 | `migrate`・`account` | なし | DBの版を進める処理と、本人用アカウントを用意する処理を個別に起動する |
 | `e2e` | なし | 試験時のみPlaywrightを起動し、独立したブラウザで2端末を再現する |
 
@@ -42,40 +42,43 @@ Composeの `healthcheck` でDBが接続を受け付けること、API・Viteが�
 
 ## 2. ツールと配置
 
-[技術スタック定義書](tech-stack.md#2-採用技術とバージョン)を版の基準とする。Mac側にはGitとLinuxコンテナを動かせるDocker環境を用意する。開発用の実行環境をコンテナ内でそろえ、MacのNode.jsやGoの版に依存しない。
+[技術スタック定義書](tech-stack.md#2-採用技術とバージョン)を版の基準とする。Mac側にはGit、Linuxコンテナを動かせるDocker環境、Python 3.9以上、OpenSSL 3、Bashを用意する。Pythonの追加パッケージは不要。ターミナルで `openssl version` がOpenSSL 3を示すことを確認する。画面とAPIの実行環境は後続段階でコンテナ内にそろえる。
 
 | 対象 | 採用版と固定方法 |
 | --- | --- |
-| コンテナ | Docker Engine 29.10.2、Docker Compose 5.8.1。サービスごとにDockerfileとイメージの版を固定する |
+| コンテナ | 設計基準はDocker Engine 29.10.2。Macでは既存のEngine 29.10.1とCompose 5.8.1で確認。MySQLの版とダイジェストは `compose.yaml` で固定する |
 | 画面 | Node.js 26.15.0、npm 11.21.3、Vue 3.5.47、TypeScript 7.0.2、Vite 8.4.2。`.nvmrc` とnpmのロックファイルを使う |
 | API | Go 1.27.5、Gin 1.12.0。`go.mod` と `go.sum` で管理する |
 | DB・配信 | MySQL 9.7.4、golang-migrate 4.20.1、Nginx 1.30.9。DB設定は[DB設計](database.md#2-テーブル定義の読み方)に合わせる |
 
-構築時にApple SiliconのLinux/ARM64とCIの実行環境で対象イメージ・依存関係・ブラウザの対応を確認する。入手できない版は、代替の互換性検証と技術スタックの更新を経て採用する。
+2026年12月15日に[MySQLの公式配布情報](https://github.com/docker-library/official-images/blob/master/library/mysql)でLinuxのARM64とAMD64への対応を確認した。実起動の確認はApple Silicon上で行った。後続のイメージ・依存関係・ブラウザも採用時に両方への対応を調べる。
 
 [既存の配置方針](architecture.md#2-リポジトリ構成)に次を加える。ルートでComposeを実行する。
 
 ```text
 compose.yaml             共通のサービス、ネットワーク、起動条件
-compose.dev.yaml         Macへのポート公開、ソースのマウント、開発用の永続化
-compose.test.yaml        試験用DB、試験ブラウザ、試験専用の設定
+compose.dev.yaml         開発用DBの永続化
+compose.test.yaml        試験用DBの一時保存
 .env.example             設定名と説明のみ
-frontend/                Vue、Dockerfile、ブラウザ試験
-backend/                 Go、Dockerfile、cmd/api、cmd/account、migrations
-infra/nginx/             開発・試験・実演の振り分け設定
+scripts/local_env.py     環境の準備、起動前の検査、DB起動、分離確認
+scripts/mysql_client.sh  DBコンテナ内での起動検査とSQL実行
+frontend/                後続段階でVue、Dockerfile、ブラウザ試験を追加
+backend/                 後続段階でGo、Dockerfile、cmd/api、cmd/account、migrationsを追加
+infra/nginx/             後続段階で開発・試験・実演の振り分け設定を追加
 ```
 
 ## 3. HTTPSと設定
 
-1. 開発用の証明書と鍵は端末ごとに用意する。Macで開くホスト名を証明書の対象に含め、信頼設定を変更する場合は事前に本人の許可を得る。試験は内部の配信名に合う別の証明書を用い、試験ブラウザ内で信頼させる。証明書検証を無効にしない。
-2. `.env.example` を基に、開発用 `.env.development` と試験用 `.env.test` をGit管理外に用意する。実値を含むファイルや証明書の鍵をビルド対象からも外す。秘密情報はリポジトリ外のファイルから[Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)で必要なサービスにだけ渡す。
-3. 起動前に対象プロジェクト、設定の区分と接続先の組み合わせを検査する。シェルからの上書きも含め、試験が開発用DBを指す場合や、ローカルで外部DBを指す場合は処理を止める。エラーには設定名と原因の区分だけを出す。
+1. `init` は開発用の `localhost` と試験用の `nginx` に別々の自己署名証明書を作る。有効期間は365日。OpenSSLで署名、有効期間、ホスト名、秘密鍵との対応を確認する。Macの信頼設定は変更しない。試験ブラウザでの信頼設定とNginx経由のHTTPS確認は後続段階で行う。証明書検証は無効にしない。
+2. `.env.example` に記載した設定名で `.env.development` と `.env.test` を生成する。パスワード、証明書、秘密鍵は `~/.config/mhwildscraftbook/` の下で `development` と `test` に分けて保管する。ファイルは所有者だけが読み書きできる状態で作成し、Gitとビルド対象から外す。DBには `MYSQL_ROOT_SECRET_FILE` が指すファイルだけを[Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)で渡す。
+3. 起動前に設定ファイル、シェルの上書き、Dockerの接続先、Composeの展開結果を調べる。環境とDB名の不一致、外部DB指定、開発・試験でのパスワードや鍵の共有、ポート公開を拒否する。エラーには設定名と原因の区分だけを出す。
 
-| 設定名（予定） | 読み手と検査内容 |
+| 設定名（後続段階を含む） | 読み手と検査内容 |
 | --- | --- |
-| `APP_ENV`・`APP_ORIGIN` | Goで環境区分と、ブラウザから見たHTTPSの配信元を確認する。開発時は外側のポートも含める |
+| `APP_ENV`・`APP_ORIGIN` | 現在は環境区分を検査する。Go導入時にブラウザから見たHTTPSの配信元を加え、開発時は外側のポートも含める |
 | `DB_HOST`・`DB_PORT`・`DB_NAME` | DB利用側で同じ環境のDBサービス・ポート・対象DBを確認する |
-| `DB_USER`・`DB_PASSWORD_FILE` | API、マイグレーション、アカウント管理で別々のDB権限を使用する。Goは指定したファイルから読み込む |
+| `MYSQL_ROOT_SECRET_FILE` | コンテナ内での初期化とSQL確認専用。管理接続はコンテナ内のソケットに限定する |
+| `DB_USER`・`DB_PASSWORD_FILE` | 後続段階でAPI、マイグレーション、アカウント管理に別々のDB権限を用意する。Goは指定したファイルから読み込む |
 | `TLS_CERT_FILE`・`TLS_KEY_FILE` | Nginxだけが証明書と秘密鍵を読み込む。ホスト名・有効期間も確認する |
 | `LOGIN_FAILURE_LIMIT`・`LOGIN_WINDOW_MINUTES`・`LOGIN_BLOCK_MINUTES` | Goで正の整数を検査する。初期設定は10分間で5回失敗すると5分間制限 |
 
@@ -83,7 +86,26 @@ VueにDB設定や秘密情報を渡さない。ログインを含む変更要求
 
 ## 4. 初回の準備と日々の作業
 
-以下は**構築後の操作例**。`migrate` は版管理用、`account` は本人確認用の管理処理とする。通常起動ではどちらも実行しない。
+### 段階1で使えるコマンド
+
+リポジトリのルートで上から順に実行する。Docker Desktopを起動し、ローカルのDockerコンテキストを使う。
+
+| コマンド | 結果 |
+| --- | --- |
+| `python3 scripts/local_env.py init` | 初回設定と検査。既存の設定、鍵、認証情報は上書きしない |
+| `python3 scripts/local_env.py check` | 両環境の設定と証明書を再検査する。コンテナは起動しない |
+| `python3 scripts/local_env.py up` | 検査後に開発用 `mhw-dev` だけを起動し、SQLで設定を確認する。既存のコンテナを再利用する |
+| `python3 scripts/local_env.py smoke` | 開発DBの稼働を確認し、新しい試験プロジェクトでDBを起動する。分離を確認するときだけ実行する |
+
+通常は `up` だけでよい。開発データは名前付きボリュームで保持する。MySQLの初期化中に動く一時サーバーを除外してから、SQLの成功で準備完了を判定する。既存コンテナの作業ディレクトリやイメージが現在の構成と異なる場合は再作成せずに検査を止める。DBの文字コードは `utf8mb4`、照合順序は `utf8mb4_0900_bin`、時刻はUTC。
+
+`smoke` はプロジェクト、ネットワーク、ポート、保存領域とDBの識別子を確認する。試験DBだけに確認用テーブルを作り、別の接続で読み直した後、開発DBにそのテーブルが存在しないことを確認する。業務用のテーブル作成と初期投入は段階3で行う。
+
+**試験環境は確認後も稼働し、実行ごとに増える。** 起動前に表示される `mhw-test-` で始まる固有の名前を控える。終了時は `docker compose ls` で照合し、了承を得た試験プロジェクトのコンテナとネットワークだけを片付ける。試験DBの一時データはコンテナ停止時に失われる。開発用の `mhw-dev` とそのボリュームは対象外。
+
+### 画面・APIと管理処理の実装後に使う操作例
+
+以下は段階4以降の予定。`migrate` は版管理用、`account` は本人確認用の管理処理とする。通常起動ではどちらも実行しない。
 
 ```sh
 docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml build
@@ -108,7 +130,7 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 
 ## 5. 自動テストとCI
 
-試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。結合・E2Eでは空の試験DBに同じ版を適用し、試験専用の本人用アカウントを別途用意する。書き込みを伴うケース間ではデータを分ける。試験終了時は対象プロジェクトを照合し、その試験専用のコンテナ・ボリュームだけを片付ける。
+PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にダミー設定を使う。実際のDBの起動と分離は手元で確認する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。後続の結合・E2Eでは空の試験DBに同じ版を適用し、試験専用の本人用アカウントを別途用意する。書き込みを伴うケース間ではデータを分ける。
 
 | 順 | コンテナ内で予定する確認 | 合格の目安 |
 | --- | --- | --- |
@@ -123,6 +145,8 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 
 | 症状 | 最初に確認すること |
 | --- | --- |
+| 設定検査で止まる | 表示された項目にシェルの上書きがないか、環境とファイルが一致するかを確認する。接続先や認証情報はログに貼らない |
+| 証明書の検査で止まる | OpenSSLの版、端末時刻、有効期間、対象環境と鍵の組み合わせを確認する。`init` は既存の証明書を更新しない |
 | イメージが起動しない | 配布されているCPUアーキテクチャ、固定した版、ビルド対象を照合する |
 | 画面を開けない・変更が反映されない | ホスト側ポートの競合、証明書の対象名、Viteの待受とWebSocketの中継を確認する |
 | ログインで403・Cookieが届かない | HTTPS、外側のポートを含む配信元、専用ヘッダー、Cookie属性を照合する |
