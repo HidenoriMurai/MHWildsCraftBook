@@ -28,7 +28,9 @@ def load_script(name):
 with patch.dict(sys.modules, {"local_env": local}):
     app_db = sys.modules["app_db"] = load_script("app_db")
     account = sys.modules["account"] = load_script("account")
-    auth = load_script("verify_auth")
+    auth = sys.modules["verify_auth"] = load_script("verify_auth")
+    verify_db = sys.modules["verify_db"] = load_script("verify_db")
+    recipes = load_script("verify_recipes")
 
 
 def settings_text(values):
@@ -193,6 +195,50 @@ class LocalEnvironmentTests(unittest.TestCase):
             app_db.enable_auth(env)
         self.assertEqual(env.sql.call_args.args[0], "GRANT SELECT ON `mhw_test`.`users` TO 'mhw_test_api'@'%'; "
                          "GRANT SELECT, INSERT, DELETE ON `mhw_test`.`sessions` TO 'mhw_test_api'@'%';")
+
+    def test_recipe_checks_reject_development_or_existing_environment(self):
+        with self.assertRaises(local.SetupError):
+            recipes.TestClient(self.dev)
+        with self.assertRaises(local.SetupError):
+            verify_db.restart_test_api(self.dev)
+        for name in ("test", "development"):
+            test = Mock()
+            test.name = name
+            test.compose.return_value = b"existing"
+            with patch.object(recipes, "environments", return_value=(self.dev, test)), patch.object(sys, "argv", ["test"]):
+                with self.assertRaisesRegex(local.SetupError, "新規の試験環境"):
+                    recipes.main()
+                test.start.assert_not_called()
+
+    def test_recipe_memory_and_development_db_guards(self):
+        test = Mock()
+        test.name = "test"
+        test.compose.side_effect = [b"", b'{"services":{"db":{"image":"local-db"}}}']
+        with patch.object(recipes, "environments", return_value=(self.dev, test)), \
+                patch.object(recipes, "dev_db_state", side_effect=[("dev", b"earlier"), ("dev", b"later")]), \
+                patch.object(recipes, "run", return_value=b"MemAvailable: 1500000 kB"), \
+                patch.object(sys, "argv", ["test"]), redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(local.SetupError, "開発DBの稼働状態") as result:
+                recipes.main()
+            self.assertIn("空きメモリ", str(result.exception.__context__))
+            test.start.assert_not_called()
+
+    def test_recipe_rights_are_table_specific_and_only_on_clean_v2(self):
+        env = Mock(settings=self.test.settings)
+        env.sql.return_value = "1"
+        with patch.object(app_db, "tables", return_value=app_db.TABLES | {"schema_migrations"}), \
+                patch.object(app_db, "version", return_value="2\t1") as version, redirect_stdout(io.StringIO()):
+            with self.assertRaises(local.SetupError):
+                app_db.enable_recipes(env)
+            env.sql.assert_not_called()
+            version.return_value = "2\t0"
+            app_db.enable_recipes(env)
+        sql = env.sql.call_args.args[0]
+        self.assertEqual(sql.count("GRANT "), 6)
+        self.assertIn("GRANT SELECT ON `mhw_test`.`material_sources`", sql)
+        self.assertIn("GRANT SELECT, INSERT ON `mhw_test`.`materials`", sql)
+        self.assertNotIn(".*", sql)
+        self.assertNotIn("mhw_dev", sql)
 
     def test_only_complete_stage_one_settings_can_be_upgraded(self):
         settings = self.dev.settings

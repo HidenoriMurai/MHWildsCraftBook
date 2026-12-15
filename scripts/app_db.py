@@ -61,9 +61,10 @@ def initialize(env, *, schema_only=False):
     env.sql(f"GRANT SELECT ON `{name}`.`categories` TO '{api}'@'%';")
     if not schema_only:
         enable_auth(env)
+        enable_recipes(env)
 
 
-def enable_auth(env):
+def api_role(env):
     """Grant access only to the existing API role, never on normal startup."""
     env.identify()
     require(tables(env) == TABLES | {"schema_migrations"} and version(env) == "2\t0",
@@ -72,6 +73,27 @@ def enable_auth(env):
     api = name + "_api"
     require(env.sql(f"SELECT COUNT(*) FROM mysql.user WHERE User='{api}' AND Host='%'") == "1",
             "対象環境のAPI用DBユーザーを確認してください。")
+    return name, api
+
+
+def enable_recipes(env):
+    name, api = api_role(env)
+    # No schema-wide grants. Ingredients are replaced, never updated in place.
+    grants = {
+        "items": "SELECT, INSERT, UPDATE, DELETE",
+        "products": "SELECT, INSERT, UPDATE, DELETE",
+        "recipes": "SELECT, INSERT, UPDATE, DELETE",
+        "recipe_ingredients": "SELECT, INSERT, DELETE",
+        "materials": "SELECT, INSERT",
+        "material_sources": "SELECT",
+    }
+    env.sql(" ".join(f"GRANT {rights} ON `{name}`.`{table}` TO '{api}'@'%';"
+                     for table, rights in grants.items()))
+    print("APIのレシピ用権限を設定しました。")
+
+
+def enable_auth(env):
+    name, api = api_role(env)
     env.sql(f"GRANT SELECT ON `{name}`.`users` TO '{api}'@'%'; "
             f"GRANT SELECT, INSERT, DELETE ON `{name}`.`sessions` TO '{api}'@'%';")
     print("APIの本人確認・セッション管理用の権限を設定しました。")
@@ -143,7 +165,7 @@ def start_app(env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["migrate", "verify", "start", "enable-auth"])
+    parser.add_argument("action", choices=["migrate", "verify", "start", "enable-auth", "enable-recipes"])
     action = parser.parse_args().action
     try:
         dev, _ = environments()
@@ -154,6 +176,8 @@ def main():
             verify_initial(dev)
         elif action == "enable-auth":
             enable_auth(dev)
+        elif action == "enable-recipes":
+            enable_recipes(dev)
         else:
             start_app(dev)
     except SetupError as error:

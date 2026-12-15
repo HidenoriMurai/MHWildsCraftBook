@@ -62,7 +62,7 @@ func TestSessionHTTP(t *testing.T) {
 	}
 	const origin = "https:" + "//nginx"
 	policy := model.LoginPolicy{Limit: 5, Window: 10 * time.Minute, Cooldown: 5 * time.Minute}
-	r := New(slog.New(slog.NewJSONHandler(&logs, nil)), origin, service.NewAuth(db, policy))
+	r := New(slog.New(slog.NewJSONHandler(&logs, nil)), origin, service.NewAuth(db, policy), nil)
 	var cookie *http.Cookie
 	call := func(method, body string, status int, code string, change ...func(*http.Request)) *httptest.ResponseRecorder {
 		t.Helper()

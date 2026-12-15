@@ -27,3 +27,38 @@ button:not(:disabled) {
 .primary {
   @apply min-h-13 w-full rounded-lg bg-pine px-4 py-3 font-semibold text-white hover:bg-[#123c2c] disabled:cursor-wait disabled:opacity-75;
 }
+
+.book { @apply mx-auto w-full max-w-7xl flex-1 px-4 py-5 wrap-anywhere lg:px-12 lg:py-8; }
+.book h1, .book h2 { @apply font-serif text-[23px] leading-tight font-bold text-pine lg:text-[28px]; }
+.book h3 { @apply text-lg font-bold text-pine; }
+.reading { display: grid; gap: 24px; }
+@media (min-width: 1024px) { .reading { grid-template-columns: minmax(0, 456fr) minmax(0, 704fr); } }
+.sheet, .entry { @apply rounded-2xl border border-[#d6dbce] bg-[#fffdf7] shadow-[0_3px_0_#14261a08]; }
+.sheet { @apply min-w-0 p-5 lg:p-7; }
+.entry { @apply flex min-h-20 w-full items-center gap-3 p-3 text-left hover:border-pine; }
+.entry[aria-current="true"] { @apply border-pine bg-[#e8f0e5] shadow-[inset_4px_0_0_#1c513d]; }
+.rule { @apply mt-6 mb-3 border-t border-pine/15 pt-5; }
+.btn { @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-pine px-4 py-2 font-semibold text-pine hover:bg-pine/10 disabled:opacity-60; }
+.btn.solid { @apply bg-pine text-white hover:bg-[#123c2c]; }
+.btn.remove { @apply border-danger bg-danger text-white; }
+.notice { @apply rounded-lg bg-[#fcf0cf] px-4 py-3 text-[#704800]; }
+.star { @apply text-2xl leading-none text-[#8b5d06]; }
+.badge { @apply inline-block rounded-md px-2 py-0.5 text-xs font-semibold; color:#52616a; background:#e8edf0; }
+.badge[data-category="1"] { color:#236142; background:#dfefe2; }
+.badge[data-category="2"] { color:#255b85; background:#dfeefa; }
+.badge[data-category="3"] { color:#93430a; background:#fbe6ce; }
+.badge[data-category="4"] { color:#70488a; background:#efe5fa; }
+
+.editor label { @apply font-bold; }
+.editor input, .editor select, .editor textarea {
+  @apply mt-1 block min-h-11 w-full rounded-lg border border-pine/50 bg-white px-3 py-2 font-normal;
+  scroll-margin-block: 6rem 12rem;
+}
+.editor input[role=combobox] { @apply pr-8; }
+.editor input[readonly], .editor textarea[readonly], .editor select:disabled { @apply bg-pine/5 text-muted; }
+.editor [aria-invalid=true] { @apply border-danger; }
+.editor [aria-pressed=true] { @apply bg-pine text-white; }
+.editor [role=option] { @apply min-h-11 cursor-pointer px-3 py-2 hover:bg-pine/10; }
+.editor [role=option][aria-selected=true] { @apply bg-pine/10; }
+.editor small { @apply font-normal text-danger; }
+.problem { @apply my-1 text-sm font-semibold text-danger; }

@@ -48,7 +48,7 @@ func serve(logger *slog.Logger) error {
 		return err
 	}
 	server := http.Server{
-		Addr: ":8080", Handler: handler.New(logger, cfg.Origin, service.NewAuth(db, cfg.Login)),
+		Addr: ":8080", Handler: handler.New(logger, cfg.Origin, service.NewAuth(db, cfg.Login), service.NewBook(db)),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute,
 	}

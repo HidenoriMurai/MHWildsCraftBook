@@ -1,20 +1,31 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { inject, provide, watch } from 'vue'
+import { RouterView, routerKey } from 'vue-router'
+import { bookKey, createBook } from './composables/book'
 import { useSession } from './composables/useSession'
 import LoginView from './views/LoginView.vue'
 
-const { phase, message, check, login, logout } = useSession()
+const router = inject(routerKey, null)
+const { phase, message, check, login, logout, expire } = useSession(() => {
+  book.clear()
+  void router?.replace('/')
+})
+const book = createBook(expire)
+provide(bookKey, book)
+watch(phase, value => {
+  if (value !== 'active') book.api.invalidate()
+}, { flush: 'sync' })
 </script>
 
 <template>
   <div v-if="phase === 'active'" class="flex min-h-dvh flex-col">
-    <header class="border-b border-pine/15 bg-[#fffdf7]">
+    <header class="bg-pine text-white">
       <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 lg:px-12">
-        <span class="flex items-center gap-2 font-serif text-xl font-bold text-pine">
-          <img src="./assets/crest.svg" alt="" width="36" height="36" />
-          調合図鑑
+        <span class="flex items-center gap-2 font-serif text-xl font-bold">
+          <img class="rounded-full bg-paper p-1" src="./assets/crest.svg" alt="" width="36" height="36" />
+          <span class="hidden sm:inline">MHWildsCraftBook</span><span class="sm:hidden">調合図鑑</span>
         </span>
-        <button type="button" class="min-h-11 rounded-lg px-3 font-semibold text-pine hover:bg-pine/10" @click="logout">
+        <button type="button" class="min-h-11 rounded-lg px-3 font-semibold text-white hover:bg-white/10 focus-visible:outline-white" @click="logout">
           ログアウト
         </button>
       </div>
@@ -36,6 +47,7 @@ const { phase, message, check, login, logout } = useSession()
         class="w-full max-w-[472px] rounded-2xl border border-[#d6dbce] bg-[#fffdf7] px-6 py-7 shadow-[0_6px_0_#14261a0f] lg:px-10 lg:py-12"
         aria-labelledby="session-title"
       >
+        <p v-if="book.state.draft" class="notice mb-4" role="status">このタブで再ログインすると入力を復元できます。再読み込みやタブを閉じると入力は消えます。</p>
         <LoginView
           v-if="phase === 'anonymous' || phase === 'signing-in'"
           :pending="phase === 'signing-in'"

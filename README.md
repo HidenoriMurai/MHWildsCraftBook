@@ -4,7 +4,7 @@
 
 初版では画面にVue 3とTypeScript、REST APIにGoとGin、データベースにMySQLを採用します。AWSのインフラはTerraformで管理します。
 
-**第4段階で本人用のログイン・ログアウトを追加しました。** ログイン後は起動確認画面を表示します。初期レシピ12件の一覧と詳細は第5段階で実装します。閲覧や編集は[操作モック](#操作モックを試す)で試せます。
+**第5段階では、ログインするとレシピ一覧が開きます。** 初期12件の詳細と素材の入手先を確認し、レシピを登録・編集・削除できます。新しい素材はレシピと同時に保存します。検索、星の変更、素材管理は第6段階の予定です。
 
 ## ローカルで起動する
 
@@ -27,6 +27,12 @@ python3 -B -u scripts/verify_db.py && python3 -B scripts/app_db.py migrate
 
 ```sh
 python3 -B scripts/app_db.py enable-auth
+```
+
+**第3・4段階で初期化したDB**では、初期データを入れ直さず、次の操作でレシピ用の権限を追加します。第5段階以降に初期化したDBでは不要です。
+
+```sh
+python3 -B scripts/app_db.py enable-recipes
 ```
 
 **本人用アカウントの作成は初回だけ**です。ターミナルで次を実行し、非表示の入力欄にログインIDとパスワードを入力します。既存のアカウントは上書きしません。前の段階のコンテナを使っていた場合は、[アプリの更新手順](docs/development-environment.md#本人用アカウントとアプリの更新)も確認してください。
@@ -74,7 +80,7 @@ python3 -B scripts/app_db.py start
 
 AWSは実演の間だけ使用し、準備を含め原則6時間、無料枠に頼らず1回1ドル・月12ドル以内を目指します。
 
-- [開発計画書](docs/development-plan.md)で、環境構築から実演までの10段階と各段階の完了条件を確認できます。
+- [開発計画書](docs/development-plan.md)で、環境構築から実演までの8段階と各段階の完了条件を確認できます。
 - [初期データ定義書](docs/initial-data.md)に、初回登録する12件の配合・効果と、素材17種類の入手先を出典付きでまとめています。
 - [開発環境設計書](docs/development-environment.md)に、MySQLの起動手順、ローカルHTTPSの準備、開発用と試験用のDBの分け方をまとめています。
 - [インフラ詳細・運用設計書](docs/infrastructure.md)では、EC2・RDSの構成、固定IPでのHTTPS、費用の計算と自動停止を説明します。[リリース確認表](docs/operations/release-checklist.md)から[監視](docs/operations/monitoring.md)・[復旧](docs/operations/recovery.md)・撤去と翌日の請求確認までたどれます。

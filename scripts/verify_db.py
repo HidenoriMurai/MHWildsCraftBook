@@ -91,15 +91,20 @@ def check_constraints(db):
                       WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='recipes'""") == "13", "次の採番が不正です。")
 
 
-def check_changes(db):
+def restart_test_api(db):
     require(db.name == "test", "試験専用の操作です。")
     uuid = db.identify()
     before = api_started(db)
-    db.sql("UPDATE recipes SET memo='保持確認', version=version+1 WHERE id=1; DELETE FROM recipes WHERE id=2;")
     db.compose("restart", "--no-deps", "api", label="試験APIだけの再起動")
     db.compose("up", "-d", "--no-deps", "--no-recreate", "--wait", "--wait-timeout", "90", "api",
                label="試験APIの再起動確認")
     require(api_started(db) != before and uuid == db.identify(), "試験APIの再起動またはDBの保持に失敗しました。")
+
+
+def check_changes(db):
+    require(db.name == "test", "試験専用の操作です。")
+    db.sql("UPDATE recipes SET memo='保持確認', version=version+1 WHERE id=1; DELETE FROM recipes WHERE id=2;")
+    restart_test_api(db)
     command(db)
     require(version(db) == "2\t0" and db.sql("SELECT COUNT(*) FROM recipes") == "11"
             and db.sql("SELECT memo,version FROM recipes WHERE id=1") == "保持確認\t2"
