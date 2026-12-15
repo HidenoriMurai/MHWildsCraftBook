@@ -1,5 +1,16 @@
 services:
   db:
+    # Each test run uses two independent MySQL servers with RAM-backed files.
+    mem_limit: 512m
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_bin
+      - --default-time-zone=+00:00
+      - --innodb-buffer-pool-size=32M
+      - --innodb-log-buffer-size=8M
+      - --innodb-redo-log-capacity=16M
+      - --max-connections=20
+      - --table-open-cache=128
     volumes:
       - type: tmpfs
         target: /var/lib/mysql

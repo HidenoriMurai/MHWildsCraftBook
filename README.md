@@ -17,7 +17,7 @@ python3 scripts/local_env.py up
 
 第1段階の環境でも一度 `init` を実行します。既存の設定値や証明書、DBのデータを保持し、追加項目と用途別の認証ファイルを補います。Macの信頼設定は変更しません。
 
-**開発DBが空のときだけ**、試験を実行してから初期化します。試験は実行ごとに独立した2環境を作り、確認後も稼働します。[試験環境の扱い](docs/development-environment.md#4-初回の準備と日々の作業)を確認し、表示されるプロジェクト名を控えてください。
+**開発DBが空のときだけ**、試験を実行してから初期化します。試験は実行ごとに独立した2環境を作ります。自動停止しないので、[試験環境の扱い](docs/development-environment.md#4-初回の準備と日々の作業)を確認し、表示されるプロジェクト名を控えてください。
 
 ```sh
 python3 -B -u scripts/verify_db.py && python3 -B scripts/app_db.py migrate

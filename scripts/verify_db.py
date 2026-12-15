@@ -139,14 +139,14 @@ def main():
     # GitHub Actions has no running development project.
     live = dev.compose("ps", "-q", "db", label="開発DB状態の確認").strip()
     original = (dev.identify(), tables(dev)) if live else None
-    servers = {original[0]} if original else set()
+    servers = {}
     for test in (normal, failure):
         require(test.name == "test" and not test.compose("ps", "-a", "-q", label="新規試験環境の確認").strip(),
                 "新しい試験環境が必要です。")
         print("試験専用プロジェクト", test.project, flush=True)
         uuid = test.start()
-        require(uuid not in servers, "DBが共有されています。")
-        servers.add(uuid)
+        require(uuid not in servers.values() and (not original or uuid != original[0]), "DBが共有されています。")
+        servers[test] = uuid
         initialize(test, schema_only=test == failure)
         if test == normal:
             check_schema(test)
@@ -160,7 +160,9 @@ def main():
             check_rollback(test)
         if original:
             require((dev.identify(), tables(dev)) == original, "開発DBに変化があります。")
-    print("試験完了。試験環境は自動削除しません。")
+    for test, uuid in servers.items():
+        require(test.identify() == uuid, "試験中にDBが入れ替わりました。")
+    print("正常系・異常系の両DBの稼働とサーバー識別子の一致を確認しました。試験環境は自動削除しません。")
 
 
 if __name__ == "__main__":

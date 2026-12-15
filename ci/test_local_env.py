@@ -115,6 +115,18 @@ class LocalEnvironmentTests(unittest.TestCase):
                     with self.assertRaises(local.SetupError):
                         self.test.check_compose()
 
+    def test_memory_limits_are_isolated_to_test_databases(self):
+        with patch.object(local.Environment, "env_file", Path(os.devnull)):
+            dev, test = [json.loads(env.compose("config", "--format", "json", label="test"))["services"]["db"]
+                         for env in (self.dev, self.test)]
+        self.assertNotIn("mem_limit", dev)
+        self.assertEqual(int(test["mem_limit"]), 512 * 1024 * 1024)
+        self.assertTrue(set(dev["command"]).issubset(test["command"]))
+        for option in ("--innodb-buffer-pool-size=32M", "--innodb-log-buffer-size=8M",
+                       "--innodb-redo-log-capacity=16M"):
+            self.assertIn(option, test["command"])
+            self.assertNotIn(option, dev["command"])
+
     def test_only_complete_stage_one_settings_can_be_upgraded(self):
         settings = self.dev.settings
         legacy = {k: v for k, v in settings.items() if k not in local.APP_FIELDS}
