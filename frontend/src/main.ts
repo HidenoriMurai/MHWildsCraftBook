@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
-import { createRouter, createWebHistory, RouterView } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
+import App from './App.vue'
 import StartView from './views/StartView.vue'
 import './style.css'
 
@@ -8,4 +9,4 @@ const router = createRouter({
   routes: [{ path: '/', component: StartView }],
 })
 
-createApp(RouterView).use(router).mount('#app')
+createApp(App).use(router).mount('#app')

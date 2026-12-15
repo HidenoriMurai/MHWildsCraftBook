@@ -25,6 +25,9 @@ services:
     environment:
       <<: *db-settings
       APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN is required}
+      LOGIN_FAILURE_LIMIT: "5"
+      LOGIN_WINDOW_MINUTES: "10"
+      LOGIN_BLOCK_MINUTES: "5"
       DB_USER: ${DB_NAME}_api
       DB_PASSWORD_FILE: /run/secrets/api_password
     secrets: [api_password]
@@ -38,7 +41,7 @@ services:
       timeout: 4s
       retries: 12
 
-  migrate:
+  migrate: &management
     profiles: [tools]
     build:
       context: .
@@ -53,6 +56,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  account:
+    <<: *management
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: account
 
   nginx:
     image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce

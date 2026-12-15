@@ -1,5 +1,5 @@
 <template>
-  <main class="grid min-h-dvh place-items-center px-5 py-10">
+  <main class="grid grow place-items-center px-5 py-10">
     <section
       aria-labelledby="title"
       class="w-full max-w-xl overflow-hidden rounded-t-[48%_22%] border border-pine/25 bg-[#fffdf7] pb-10 text-center shadow-xl shadow-pine/5"

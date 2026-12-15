@@ -58,8 +58,23 @@ def initialize(env, *, schema_only=False):
     expected = "1" if schema_only else "2"
     require(tables(env) == TABLES | {"schema_migrations"} and version(env) == expected + "\t0",
             "テーブルまたは適用版が不正です。")
-    # No write access, migration metadata, account or session access is needed at this stage.
     env.sql(f"GRANT SELECT ON `{name}`.`categories` TO '{api}'@'%';")
+    if not schema_only:
+        enable_auth(env)
+
+
+def enable_auth(env):
+    """Grant access only to the existing API role, never on normal startup."""
+    env.identify()
+    require(tables(env) == TABLES | {"schema_migrations"} and version(env) == "2\t0",
+            "DBの適用版とテーブルを確認してください。")
+    name = env.settings["DB_NAME"]
+    api = name + "_api"
+    require(env.sql(f"SELECT COUNT(*) FROM mysql.user WHERE User='{api}' AND Host='%'") == "1",
+            "対象環境のAPI用DBユーザーを確認してください。")
+    env.sql(f"GRANT SELECT ON `{name}`.`users` TO '{api}'@'%'; "
+            f"GRANT SELECT, INSERT, DELETE ON `{name}`.`sessions` TO '{api}'@'%';")
+    print("APIの本人確認・セッション管理用の権限を設定しました。")
 
 
 def expected_data():
@@ -128,7 +143,7 @@ def start_app(env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["migrate", "verify", "start"])
+    parser.add_argument("action", choices=["migrate", "verify", "start", "enable-auth"])
     action = parser.parse_args().action
     try:
         dev, _ = environments()
@@ -137,6 +152,8 @@ def main():
             verify_initial(dev)
         elif action == "verify":
             verify_initial(dev)
+        elif action == "enable-auth":
+            enable_auth(dev)
         else:
             start_app(dev)
     except SetupError as error:

@@ -6,6 +6,10 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
+	"time"
+
+	"github.com/HidenoriMurai/MHWildsCraftBook/backend/internal/model"
 )
 
 type Config struct {
@@ -14,6 +18,7 @@ type Config struct {
 	Database    string
 	User        string
 	Password    string
+	Login       model.LoginPolicy
 }
 
 func Load(role string) (Config, error) {
@@ -40,6 +45,19 @@ func load(role string, get func(string) string, read func(string) ([]byte, error
 		origin := url.URL{Scheme: "https", Host: host}
 		if cfg.Origin != origin.String() {
 			return Config{}, errors.New("APP_ORIGIN が環境と一致しません")
+		}
+		var limits [3]uint64
+		for i, key := range []string{"LOGIN_FAILURE_LIMIT", "LOGIN_WINDOW_MINUTES", "LOGIN_BLOCK_MINUTES"} {
+			value, err := strconv.ParseUint(get(key), 10, 16)
+			if err != nil || value == 0 {
+				return Config{}, errors.New(key + " に正の整数を指定してください")
+			}
+			limits[i] = value
+		}
+		cfg.Login = model.LoginPolicy{
+			Limit:    int(limits[0]),
+			Window:   time.Duration(limits[1]) * time.Minute,
+			Cooldown: time.Duration(limits[2]) * time.Minute,
 		}
 	}
 	cfg.User = cfg.Database + "_" + role

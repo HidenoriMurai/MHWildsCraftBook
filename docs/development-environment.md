@@ -1,8 +1,8 @@
 # MHWildsCraftBook 開発環境設計書
 
-**第3段階では、Mac上でVueの起動確認画面、GoのAPI、Nginx、初期データ入りの開発DBを利用できる。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
+**第4段階では、Mac上で本人用アカウントを作成し、ログイン後に起動確認画面を開ける。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
 
-図は[初版の完成時の構成](development-plan.md)を示す。本人用アカウントの管理とブラウザ試験は後続段階で追加する。図鑑の操作は[操作モック](../README.md#操作モックを試す)で試せる。
+図は[初版の完成時の構成](development-plan.md)を示す。ブラウザ試験は後続段階で追加する。図鑑の操作は[操作モック](../README.md#操作モックを試す)で試せる。
 
 ## 1. 開発と試験の分け方
 
@@ -38,7 +38,7 @@ flowchart TD
 
 画面用ネットワークにNginx・Vite・API・試験時のPlaywrightを、DB用にAPI・MySQL・DB管理処理を接続する。どちらの環境でもブラウザは相対パス `/api/v1` を使う。APIのエラーをSPAのHTMLに置き換えない。
 
-Composeの `healthcheck` でDB、API、Viteの応答を確認する。Nginxは両方のアプリの準備後に起動する。第3段階ではAPIが未登録の `GET /api/v1` に404とJSONの `NOT_FOUND`、リクエストID、キャッシュ禁止を返すことを検査する。公開APIは増やさず、第4段階で `GET /api/v1/session` の未ログイン時の401に切り替える。
+Composeの `healthcheck` でDB、API、Viteの応答を確認する。Nginxは両方のアプリの準備後に起動する。APIでは未ログイン時の `GET /api/v1/session` が401とJSONの `SESSION_REQUIRED`、リクエストID、キャッシュ禁止を返すことを検査する。
 
 ## 2. ツールと配置
 
@@ -62,10 +62,12 @@ compose.test.yaml        試験用DBの一時保存
 .env.example             設定名と説明のみ
 scripts/local_env.py     環境の準備、起動前の検査、DB起動、分離確認
 scripts/mysql_client.sh  DBコンテナ内での起動検査とSQL実行
-scripts/app_db.py        開発DBの初回移行、初期値照合、アプリ起動
+scripts/app_db.py        開発DBの初回移行、初期値照合、認証用権限設定、アプリ起動
+scripts/account.py       開発用の本人アカウント作成と全端末失効
+scripts/verify_auth.py   新しい試験DBでのHTTPS・認証の結合確認
 scripts/verify_db.py     一時DBでの正常系・異常系検証
 frontend/                Vue、型検査、コンポーネントテスト、Dockerfile
-backend/                 Go、Dockerfile、cmd/api、cmd/migrate、migrations
+backend/                 Go、Dockerfile、cmd/api、cmd/account、cmd/migrate、migrations
 infra/nginx/             開発・試験用のHTTPSと振り分け設定
 ```
 
@@ -81,9 +83,9 @@ infra/nginx/             開発・試験用のHTTPSと振り分け設定
 | `DB_HOST`・`DB_PORT`・`DB_NAME` | DB利用側で同じ環境のDBサービス・ポート・対象DBを確認する |
 | `MYSQL_ROOT_SECRET_FILE` | コンテナ内での初期化とSQL確認専用。管理接続はコンテナ内のソケットに限定する |
 | `API_PASSWORD_FILE`・`MIGRATE_PASSWORD_FILE` | 環境・用途ごとに別の認証ファイルを使い、それぞれ1つだけ該当サービスに渡す |
-| `DB_USER`・`DB_PASSWORD_FILE` | Composeが用途ごとに設定。APIはカテゴリの参照のみ、移行用は対象DB内の表作成・参照・外部キー・挿入・削除に限定する |
+| `DB_USER`・`DB_PASSWORD_FILE` | APIはカテゴリと本人用アカウントの参照、セッションの参照・挿入・削除に限定する。移行とアカウント管理では管理用DBユーザーを使う。権限は対象DB内の表作成・参照・外部キー・挿入・削除 |
 | `TLS_CERT_FILE`・`TLS_KEY_FILE` | Nginxだけが証明書と秘密鍵を読み込む。ホスト名・有効期間も確認する |
-| `LOGIN_FAILURE_LIMIT`・`LOGIN_WINDOW_MINUTES`・`LOGIN_BLOCK_MINUTES` | Goで正の整数を検査する。初期設定は10分間で5回失敗すると5分間制限 |
+| `LOGIN_FAILURE_LIMIT`・`LOGIN_WINDOW_MINUTES`・`LOGIN_BLOCK_MINUTES` | ComposeでAPIに設定し、Goで正の整数を検査する。初期設定は10分間で5回失敗すると5分間制限 |
 
 VueにDB設定や秘密情報を渡さない。ログインを含む変更要求では配信元と専用ヘッダーを照合する。Cookieの `Secure` などの属性、30日の固定期限、ログの制限は[共通処理・セキュリティ設計](common-security.md)に従う。
 
@@ -109,12 +111,12 @@ VueにDB設定や秘密情報を渡さない。ログインを含む変更要求
 1. `python3 -B -u scripts/verify_db.py` で2つの独立した試験DBを起動する。正常系で移行、初期値、権限、制約、画面・API起動、Nginx設定、試験API再起動と再適用を検査する。異常系では版1に試験専用のトリガーを追加し、明細の挿入失敗で全9表に行が残らないことを確認する。
 2. 試験が成功したら、空の開発DBに一度だけ `python3 -B scripts/app_db.py migrate` を実行する。対象を再確認してDBユーザーを用意し、[スキーマと初期投入](database.md#7-初期データの投入)を順に適用する。既存の表や同名ユーザーがある場合は停止する。失敗時は管理版と確定状況を照合し、版を強制変更しない。
 3. 初回移行の最後に[初期データ](initial-data.md)と照合する。編集前かつ本人用アカウント作成前は `python3 -B scripts/app_db.py verify` でも読み取り確認できる。
-4. 通常は `python3 scripts/local_env.py up`、`python3 -B scripts/app_db.py start` の順に実行する。版2の適用を確認し、既存コンテナは再作成しない。APIはDBの設定を照合してから待ち受ける。Viteは開発時に画面のソースを読み取り専用でマウントする。
+4. [本人用アカウントとアプリの更新](#本人用アカウントとアプリの更新)を済ませる。通常は `python3 scripts/local_env.py up`、`python3 -B scripts/app_db.py start` の順に実行する。版2の適用を確認し、既存コンテナは再作成しない。APIはDBの設定を照合してから待ち受ける。Viteは開発時に画面のソースを読み取り専用でマウントする。
 
-開発用証明書をこの通信だけで信頼し、HTMLの200とAPIの404を確認する例。ログインを含む結合確認は第4段階で行う。
+開発用証明書をこの通信だけで信頼し、HTMLの200と未ログイン時のAPIの401を確認する例。
 
 ```sh
-for route in / /api/v1; do
+for route in / /api/v1/session; do
   curl --cacert "$HOME/.config/mhwildscraftbook/development/server.crt" \
     --silent --show-error --output /dev/null --write-out '%{http_code} %{content_type}\n' \
     --proto-default https "localhost:8443$route"
@@ -125,22 +127,24 @@ done
 
 試験用MySQLは、2台分の負荷を抑えるため[試験用Compose](../compose.test.yaml)で1台当たりのメモリを512 MiBに制限する。この枠には一時ファイルのメモリ使用分も含まれる。InnoDBのバッファプールは32 MiB、ログバッファは8 MiB、REDOログ容量は16 MiBとする。開発DBには適用しない。
 
+Goの検査・ビルドではパッケージの処理を直列にし、Goの並列実行数を2、プロセスごとのメモリ目標を256 MiBにする。これはビルド中の負荷を抑えるための設定で、コンテナ全体の使用量には上限を設けない。既存の試験環境がある場合は実行前に `docker stats --no-stream` で余力を確認する。
+
 検査の最後に両DBへ再接続し、起動時のサーバー識別子と照合する。試験DBが途中で停止した場合は、`docker compose ls --all` と `docker stats --no-stream` で残っているプロジェクトと負荷を確認する。メモリ不足が解消したら新しい試験環境で最初から検査する。
 
-### 第4段階以降の操作例
+### 本人用アカウントとアプリの更新
 
-以下は段階4以降の予定。`migrate` は版管理用、`account` は本人確認用の管理処理とする。通常起動ではどちらも実行しない。
+1. **既存の第3段階のDBだけ**、開発DB起動後に `python3 -B scripts/app_db.py enable-auth` を実行する。対象DB、版2、各テーブルとAPI用DBユーザーの存在を検査してから、本人確認とセッション管理の権限を設定する。新規DBでは初回移行時に設定する。既存データの再投入は不要。
+2. **本人用アカウントが未作成のときだけ**、ターミナルで `python3 -B scripts/account.py create` を実行する。ログインIDは1〜64文字、パスワードは空欄不可。入力は非表示で、空白を含めて照合する。管理用コンテナに標準入力で渡し、パスワードはArgon2idでハッシュ化する。アカウントが既にあれば中止する。
+3. 第3段階の画面・APIコンテナが既にある場合は次のコマンドで更新する。起動中のアプリは更新中に一時的に利用できなくなる。DBは起動したまま、Nginxが変更後の接続先を参照するようにする。
 
 ```sh
-docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml build
-docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml up -d --wait db
-docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml run --rm migrate up
-docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml run --rm account create
-docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml up -d --wait frontend api nginx
+docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml up -d --build --no-deps --wait frontend api
+docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml up -d --no-deps --wait nginx
+docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose.dev.yaml exec -T nginx nginx -s reload
 ```
 
-- [DBの準備完了](https://docs.docker.com/compose/how-tos/startup-order/)を待ち、スキーマと初期データを[別の版で一度ずつ適用](database.md#7-初期データの投入)する。本人用アカウントは環境ごとに1件だけ用意し、既存なら上書きしない。パスワードを引数や履歴に残さない。
-- ログイン後、001〜012の全件が星なしで、回復4件、ほか4カテゴリ各2件であることを確認する。初期値の照合には[初期データ定義書](initial-data.md)を使う。モックの仮データは投入しない。
+- ログイン後は起動確認画面に進む。ヘッダーのログアウトは操作したブラウザだけに適用する。第5段階から一覧で001〜012を確認する。
+- **全端末を失効させる場合のみ**、[紛失時の確認](common-security.md#端末を紛失したとき)を行い、`python3 -B scripts/account.py revoke-all` を実行する。開発用ログインIDを入力し、全端末への影響を確認して確定する。失効件数と残り0件を確認し、操作前の各端末で次の状態照会時に本人確認が必要になることを確認する。一般画面にはこの操作を設けない。
 - Vueの変更はViteで反映する。Goの変更はAPIを再ビルドして起動し直す。依存や設定の変更時は対象イメージを再ビルドし、DB変更時は先に現在の版と未適用分を確認する。
 
 日常の操作は上の `docker compose` から `-f compose.dev.yaml` までを共通にし、末尾を次のように替える。
@@ -160,7 +164,7 @@ PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とロ
 | --- | --- | --- |
 | 1 | 画面とVue型生成環境で `npm ci`、Oxlint、vue-tsc、tsc、Vitest・Vue Test Utils、ビルド | 起動画面の表示と型を検査でき、ビルドが成功する |
 | 2 | APIで `gofmt -l .`、`go vet ./...`、`go test ./...`、`go build ./...` | 未整形ファイルがなく、設定検査・DB識別・HTTPエラー処理の検査が通る |
-| 3 | 実MySQLでマイグレーション、制約、再起動を検査 | 初期12件と編集後の保持、失敗時の取り消し、適用中断後の停止が成立する |
+| 3 | 実MySQLでマイグレーション、制約、認証、再起動を検査 | 初期12件、HTTPS経由のログインと個別・一括失効、編集後の保持、失敗時の取り消し、適用中断後の停止が成立する |
 | 4 | 後続段階で `e2e` からPlaywrightで操作 | ログイン、検索、保存、別端末相当の再取得、片方のログアウトを確認できる |
 
 [総合テスト設計](quality/test-design.md#2-テスト環境と自動化)の順序と試験データを使う。[主要操作の性能測定](quality/test-design.md#主要操作の性能測定)には、機能試験と分けた試験用DBを用意する。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。既存のGitHub Actionsの2ジョブを維持し、上記を手元で検証できた順に[PR検査](quality/project.md#9-pr-の自動検証とローカルでの確認)に追加する。PR用のジョブにAWSの権限を付与しない。

@@ -7,11 +7,19 @@ COPY backend/cmd ./cmd
 COPY backend/internal ./internal
 COPY backend/migrations ./migrations
 
+# Leave room for the local MySQL containers on a small Docker VM.
+# These limits apply to the Go tools only, not the scratch images.
+ENV GOFLAGS=-p=1 GOMAXPROCS=2 GOMEMLIMIT=256MiB
+
 FROM base AS check
 RUN test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build ./...
 
 FROM base AS build
-RUN go build -trimpath -o /out/ ./cmd/api ./cmd/migrate
+RUN go build -trimpath -o /out/ ./cmd/api ./cmd/migrate ./cmd/account
+
+FROM scratch AS account
+COPY --from=build /out/account /account
+ENTRYPOINT ["/account"]
 
 FROM scratch AS migrate
 COPY --from=build /out/migrate /migrate

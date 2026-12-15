@@ -196,17 +196,19 @@ class Environment:
 
     def check_app(self, config):
         services = config["services"]
+        # Check the network, account and mounted credential against one role per service.
         expected = {
-            "api": ({"web", "database"}, {"api_password": "API_PASSWORD_FILE"}),
-            "migrate": ({"database"}, {"migrate_password": "MIGRATE_PASSWORD_FILE"}),
-            "frontend": ({"web"}, {}),
-            "nginx": ({"web"}, {"server_cert": "TLS_CERT_FILE", "server_key": "TLS_KEY_FILE"}),
+            "api": ({"web", "database"}, "api"),
+            "migrate": ({"database"}, "migrate"),
+            "account": ({"database"}, "migrate"),
+            "frontend": ({"web"}, None),
+            "nginx": ({"web"}, None),
         }
         require(set(services) == set(expected) | {"db"} and
                 config["networks"]["web"]["name"] == self.project + "_web"
                 and not config["networks"]["web"].get("external"), "アプリ構成が不正です。")
         settings = self.settings
-        for name, (networks, secrets_by_name) in expected.items():
+        for name, (networks, role) in expected.items():
             app = services[name]
             require(set(app["networks"]) == networks, f"{name} のネットワークが不正です。")
             ports = app.get("ports", [])
@@ -216,17 +218,25 @@ class Environment:
                         "開発用の公開先が不正です。")
             else:
                 require(not ports, f"{name} にポート公開があります。")
+            secrets_by_name = {}
+            values = {}
+            if name == "nginx":
+                secrets_by_name = {"server_cert": "TLS_CERT_FILE", "server_key": "TLS_KEY_FILE"}
+            if role:
+                secrets_by_name = {role + "_password": role.upper() + "_PASSWORD_FILE"}
+                values = {k: settings[k] for k in ("APP_ENV", "DB_NAME", "DB_HOST", "DB_PORT")}
+                values["DB_USER"] = settings["DB_NAME"] + "_" + role
+                values["DB_PASSWORD_FILE"] = "/run/secrets/" + role + "_password"
+                if name == "api":
+                    values["APP_ORIGIN"] = settings["APP_ORIGIN"]
+                    values.update(LOGIN_FAILURE_LIMIT="5", LOGIN_WINDOW_MINUTES="10", LOGIN_BLOCK_MINUTES="5")
+                else:
+                    require(app.get("profiles") == ["tools"] and app["build"]["target"] == name,
+                            f"{name} は管理用プロファイルから個別に起動してください。")
             mounts = {s["source"]: s["target"] for s in app.get("secrets", [])}
             require(mounts == {s: "/run/secrets/" + s for s in secrets_by_name}
                     and all(config["secrets"][s]["file"] == settings[field]
                             for s, field in secrets_by_name.items()), f"{name} の認証ファイルが不正です。")
-            values = {}
-            if name in ("api", "migrate"):
-                values = {k: settings[k] for k in ("APP_ENV", "DB_NAME", "DB_HOST", "DB_PORT")}
-                values["DB_USER"] = settings["DB_NAME"] + "_" + name
-                values["DB_PASSWORD_FILE"] = "/run/secrets/" + name + "_password"
-                if name == "api":
-                    values["APP_ORIGIN"] = settings["APP_ORIGIN"]
             require(app.get("environment", {}) == values, f"{name} の設定が不正です。")
 
     def verify_runtime(self):
