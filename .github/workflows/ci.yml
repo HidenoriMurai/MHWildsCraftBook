@@ -24,6 +24,7 @@ jobs:
         run: |
           bash -n scripts/mysql_client.sh
           python3 -I -B -S ci/test_local_env.py -v
+          python3 -I -B -S ci/test_stage7.py -v
 
       - name: Markdown の相対リンクを確認
         run: python3 -I -B -S ci/test_docs.py -v
@@ -77,3 +78,19 @@ jobs:
         run: python3 -B scripts/local_env.py init
       - name: 独立した試験DBで正常系・異常系を検査
         run: python3 -B -u scripts/verify_db.py
+
+  integration:
+    name: 端末間共有・総合テスト（MySQL・Chromium）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ジョブ内の設定と試験用イメージを準備
+        run: |
+          python3 -B scripts/local_env.py init
+          docker compose --env-file .env.test -f compose.yaml -f compose.test.yaml pull db nginx
+          docker build --progress=plain -t mhw-recipe-browser:local e2e
+      - name: 端末間の共有・競合・通信復帰と既存機能を検査
+        run: python3 -B -u scripts/verify_stage7.py

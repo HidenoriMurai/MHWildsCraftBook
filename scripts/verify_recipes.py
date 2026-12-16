@@ -32,14 +32,16 @@ class TestClient:
                       body="" if body is None else json.dumps(body))
         result = json.loads(self.env.compose("exec", "-T", "frontend", "node", "-e", CLIENT,
                                              label="試験用HTTPS", data=json.dumps(packet).encode()))
-        require(result["status"] == status, f"{method} {path.split('?')[0]} が期待した {status} と異なります。")
+        allowed = status if isinstance(status, tuple) else (status,)
+        require(result["status"] in allowed, f"{method} {path.split('?')[0]} が期待した {status} と異なります。")
         require(result["headers"].get("cache-control") == "no-store", "APIのキャッシュ設定が不正です。")
         if path == "session" and status == 201:
             self.cookie = result["headers"]["set-cookie"][0].split(";", 1)[0]
         if status == 204:
             require(not result["data"], "削除応答に本文があります。")
             return
-        return json.loads(result["data"])
+        parsed = json.loads(result["data"])
+        return (result["status"], parsed) if isinstance(status, tuple) else parsed
 
     def get(self, path):
         return self.call("GET", path)
@@ -177,13 +179,14 @@ def check_api(test, credentials):
     call("PUT", "recipes/13/favorite", 200, dict(recipeVersion=old["recipeVersion"], favorite=True))
     old = get("recipes/13")
     require(old["favorite"] and not get("recipes/1")["favorite"], "別配合の星が共有されました。")
-    change = dict(versions(old), productChanges={"description": "共有の説明"}, outputQuantity=3, memo="個別メモ")
+    change = dict(versions(old), productChanges={"description": "共有の説明", "categoryId": 2},
+                  outputQuantity=3, memo="個別メモ")
     require(call("PATCH", "recipes/13", 200, change)["recipeId"] == 13, "編集で番号が変わりました。")
     require(call("PATCH", "recipes/13", 409, change)["code"] == "VERSION_CONFLICT", "古い版での更新です。")
     call("DELETE", deletion(old), 409)
     one, edited = get("recipes/1"), get("recipes/13")
     require(one["product"] == edited["product"] and one["product"]["description"] == "共有の説明" and
-            edited["outputQuantity"] == 3 and edited["memo"] == "個別メモ" and
+            one["product"]["categoryId"] == 2 and edited["outputQuantity"] == 3 and edited["memo"] == "個別メモ" and
             one["memo"] == recipe["memo"] and one["outputQuantity"] == recipe["outputQuantity"],
             "共有項目または個別項目の範囲が不正です。")
     call("DELETE", deletion(edited), 204)
@@ -238,18 +241,28 @@ def check_unused_material(test, client, recipe):
             and test.sql("SELECT COUNT(*) FROM material_sources") == "18", "素材登録の削除範囲が不正です。")
 
 
-def check_browser(test, credentials):
+def browser_case(test, credentials, script, *, image="mhw-recipe-browser:local", **options):
     require(test.name == "test" and test.hostname == "nginx", "試験用のブラウザ確認です。")
-    script = (ROOT / "scripts/recipes_browser.cjs").read_text(encoding="utf-8")
+    require(script in ("recipes_browser", "sharing", "performance"), "試験スクリプトが不正です。")
     packet = dict(credentials=credentials, origin=test.settings["APP_ORIGIN"],
-                  ca=Path(test.settings["TLS_CERT_FILE"]).read_text("ascii"))
+                  ca=Path(test.settings["TLS_CERT_FILE"]).read_text("ascii"), **options)
+    mounts = []
+    for name in ("browser", script):
+        source = ROOT / "scripts" / (name + ".cjs")
+        mounts.extend(["--mount", f"type=bind,src={source},dst=/home/pwuser/cases/{name}.cjs,readonly"])
     output = run(["docker", "run", "--rm", "-i", "--pull=never", "--network", test.project + "_web",
-                  "--shm-size=256m", "mhw-recipe-browser:local", "node", "-e", script],
+                  "--shm-size=256m", *mounts, image, "node", "cases/" + script + ".cjs"],
                  "隔離ブラウザでのレシピ操作", data=json.dumps(packet).encode())
     result = json.loads(output)
-    require(result.get("passed") is True, f"ブラウザ試験に失敗しました。recipes_browser.cjs {int(result.get('line', 0))} 行")
+    failure = "タイムアウト" if result.get("timeout") else "失敗"
+    require(result.get("passed") is True, f"ブラウザ試験で{failure}。{script}.cjs {int(result.get('line', 0))} 行")
     version = result["version"]
     require(all(part.isdecimal() for part in version.split(".")), "ブラウザ版を確認できません。")
+    return version, result.get("data")
+
+
+def check_browser(test, credentials):
+    version, _ = browser_case(test, credentials, "recipes_browser")
     print(f"Chromium {version} でレシピ、検索と星、素材と入手先の管理、詳細の往復、5幅、競合と401後の復帰を確認しました。")
 
 

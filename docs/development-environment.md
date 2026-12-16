@@ -1,6 +1,6 @@
 # MHWildsCraftBook 開発環境設計書
 
-**第6段階では、Mac上でレシピの管理・検索、マイリストと素材・入手先の編集を行える。** [初回の準備と日々の作業](#4-初回の準備と日々の作業)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
+アプリを使う場合は[初回の準備と日々の作業](#4-初回の準備と日々の作業)、第7段階の検証は[自動テストとCI](#5-自動テストとci)から始める。開発・試験・PRの検査にAWSアカウントや公開用の接続情報は使わない。
 
 図は[初版の完成時の構成](development-plan.md)を示す。ブラウザ試験は後続段階で追加する。図鑑の操作は[操作モック](../README.md#操作モックを試す)で試せる。
 
@@ -67,7 +67,9 @@ scripts/account.py       開発用の本人アカウント作成と全端末失�
 scripts/verify_auth.py   新しい試験DBでのHTTPS・認証の結合確認
 scripts/verify_db.py     一時DBでの正常系・異常系検証
 scripts/verify_recipes.py  新規試験DBでのレシピ、素材、検索、星の検査
-scripts/recipes_browser.cjs  Playwrightによる画面操作
+scripts/verify_stage7.py  第7段階の試験環境の準備、順次実行、片付け
+scripts/stage7_sharing.py、stage7_performance.py  競合・永続化の検査、測定データの準備と集計
+scripts/browser.cjs、recipes_browser.cjs、sharing.cjs、performance.cjs  Playwrightによる画面操作
 e2e/                     試験専用イメージとPlaywrightの依存定義
 frontend/                Vue、型検査、コンポーネントテスト、Dockerfile
 backend/                 Go、Dockerfile、cmd/api、cmd/account、cmd/migrate、migrations
@@ -126,7 +128,7 @@ for route in / /api/v1/session; do
 done
 ```
 
-**試験環境は自動で停止せず、実行ごとに増える。** 起動前に表示される `mhw-test-` で始まる固有の名前を控える。終了時は `docker compose ls` で照合し、了承を得た試験プロジェクトのコンテナとネットワークだけを片付ける。試験DBの一時データはコンテナ停止時に失われる。開発用の `mhw-dev` とそのボリュームは対象外。
+**第7段階の専用コマンド以外は試験環境を自動で停止しない。** 起動前に表示される `mhw-test-` で始まる固有の名前を控える。終了時は `docker compose ls` で照合し、了承を得た試験プロジェクトのコンテナとネットワークだけを片付ける。試験DBの一時データはコンテナ停止時に失われる。開発用の `mhw-dev` とそのボリュームは対象外。
 
 試験用MySQLは、2台分の負荷を抑えるため[試験用Compose](../compose.test.yaml)で1台当たりのメモリを512 MiBに制限する。この枠には一時ファイルのメモリ使用分も含まれる。InnoDBのバッファプールは32 MiB、ログバッファは8 MiB、REDOログ容量は16 MiBとする。開発DBには適用しない。
 
@@ -162,7 +164,26 @@ docker compose --env-file .env.development -p mhw-dev -f compose.yaml -f compose
 
 ## 5. 自動テストとCI
 
-PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にダミー設定を使う。実DBのジョブはランナー内にだけ認証ファイルを生成し、開発DBを起動せずに試験する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。[レシピ・素材管理・検索・マイリストの試験](quality/project.md#第6段階の素材管理検索マイリスト試験)はローカルで別途実行する。各試験プロジェクトに専用アカウントを作り、認証情報は標準入力から渡す。
+第7段階の試験だけを行う場合も、初回は `python3 -B scripts/local_env.py init` で開発・試験の設定を準備する。既存の環境では以下の検査から始める。開発DBの起動・移行・アカウント作成は不要。Dockerの空きメモリを2 GiB以上確保し、ほかの試験が終了してから実行する。
+
+```sh
+python3 -B scripts/local_env.py check
+docker compose --env-file .env.test -f compose.yaml -f compose.test.yaml pull db nginx
+docker build --progress=plain -t mhw-recipe-browser:local e2e
+python3 -B -u scripts/verify_stage7.py
+```
+
+機能試験は既存のHTTP・DB、既存のブラウザ、同時保存・失効、端末間の共有・復帰の順に実行する。各回、固有の試験用Composeプロジェクトで権限を設定し、一時アカウントを作成する。認証情報は標準入力から渡す。試験用のAPIだけを再起動する。
+
+性能はMacで以下を別途実行する。初回は専用イメージのビルド時に `libnss3-tools` を取得する。試験サーバーの証明書は使い捨てコンテナのChromium用にだけ登録する。Macの証明書設定やブラウザを操作しない。
+
+```sh
+python3 -B -u scripts/verify_stage7.py --performance
+```
+
+両コマンドは失敗時も今回のコンテナ、ネットワーク、専用イメージを片付け、終了を表示する。強制中断などで表示が出ない場合は[試験環境の照合](#4-初回の準備と日々の作業)を行う。共通イメージ、ビルドキャッシュ、別の試験、開発用リソースは保持する。
+
+PRの[環境設定のテスト](quality/project.md#9-pr-の自動検証とローカルでの確認)にはダミー設定を使う。実DBと機能結合の各ジョブではランナー内に認証ファイルを生成する。試験側は `--env-file .env.test`、実行ごとに固有の `-p`、`-f compose.yaml -f compose.test.yaml` を使う。開発側のオプションを併用しない。
 
 | 順 | コンテナ内での確認 | 合格の目安 |
 | --- | --- | --- |
@@ -171,7 +192,7 @@ PRでは[環境設定のテスト](quality/project.md#9-pr-の自動検証とロ
 | 3 | 実MySQLでマイグレーション、制約、認証、再起動を検査 | 初期12件、HTTPS経由のログインと個別・一括失効、編集後の保持、失敗時の取り消し、適用中断後の停止が成立する |
 | 4 | ローカルの隔離MySQL・HTTPSとPlaywrightでレシピを操作 | カテゴリと直接素材の検索、星、素材・入手先、登録・編集・削除、選択位置の保持、競合、期限切れ応答後の下書き復元を確認できる |
 
-[総合テスト設計](quality/test-design.md#2-テスト環境と自動化)の順序と試験データを使う。[主要操作の性能測定](quality/test-design.md#主要操作の性能測定)には、機能試験と分けた試験用DBを用意する。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。既存のGitHub Actionsの2ジョブを維持し、上記を手元で検証できた順に[PR検査](quality/project.md#9-pr-の自動検証とローカルでの確認)に追加する。PR用のジョブにAWSの権限を付与しない。
+上記4項目と文書・設定、設計の計6ジョブをPRで検査する。AWSの権限は付与しない。[性能測定](quality/test-design.md#主要操作の性能測定)の結果と[第7段階の判定](quality/project.md#第7段階の端末間共有と総合テスト)をIssue・PRに記録する。スマホの片手操作と外出先からのHTTPSは実機で別途確認する。
 
 ## 6. 困ったとき
 
