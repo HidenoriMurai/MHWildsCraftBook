@@ -1,52 +1,7 @@
-// Run only through verify_recipes.py --browser in the isolated web network.
+// Run through verify_recipes.py --browser or verify_stage7.py in the isolated web network.
 // The test image supplies Playwright. No browser or credentials on the host.
-const { chromium } = require('playwright')
+const { open, login, run } = require('./browser.cjs')
 const assert = require('node:assert/strict')
-const https = require('node:https')
-const { credentials, origin, ca } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
-
-// Trust the project certificate for these requests only. Do not disable TLS
-// verification or modify a browser/host trust store.
-async function forward(route) {
-  const request = route.request()
-  const url = new URL(request.url())
-  if (url.origin !== origin) return route.abort()
-  const headers = await request.allHeaders()
-  headers['accept-encoding'] = 'identity'
-  const response = await new Promise((resolve, reject) => {
-    const req = https.request(url, { ca, method: request.method(), headers }, res => {
-      const chunks = []
-      res.on('data', chunk => chunks.push(chunk))
-      res.on('error', reject)
-      res.on('end', () => {
-        const values = Object.fromEntries(Object.entries(res.headers).filter(([k]) =>
-          !['transfer-encoding', 'connection', 'content-length'].includes(k))
-          .map(([k, v]) => [k, Array.isArray(v) ? v.join('\n') : v]))
-        resolve({ status: res.statusCode, headers: values, body: Buffer.concat(chunks) })
-      })
-    })
-    req.on('error', reject)
-    req.setTimeout(15000, () => req.destroy())
-    req.end(request.postDataBuffer())
-  })
-  await route.fulfill(response)
-}
-
-async function login(page) {
-  await page.locator('#login-id').fill(credentials.loginId)
-  await page.locator('#password').fill(credentials.password)
-  await page.locator('form [type=submit]').click()
-}
-
-async function open(browser) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 850 } })
-  page.setDefaultTimeout(15000)
-  await page.route('**/*', forward)
-  await page.routeWebSocket('**/*', () => {})
-  await page.goto(origin, { waitUntil: 'domcontentloaded' })
-  await login(page)
-  return page
-}
 
 async function catalog(page) {
   const button = name => page.getByRole('button', { name, exact: true })
@@ -266,12 +221,14 @@ async function test(browser) {
   await page.getByRole('button', { name: /013.*薬草.*2/ }).click()
   await read('article', 'No. 013')
   await page.getByRole('link', { name: '編集' }).click()
+  await page.getByLabel('完成個数').fill('3')
   await page.getByLabel('効果・説明').fill('共有する説明')
   await page.getByLabel('自分用メモ').fill('013だけのメモ')
   await button('変更を保存').click()
   await read('article', '013だけのメモ')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await read('article', '013だけのメモ')
+  await read('article', /完成個数\s*3 個/)
   await button('レシピを削除').click()
   assert.ok(await button('キャンセル').evaluate(el => el === document.activeElement))
   await button('キャンセル').click()
@@ -348,19 +305,4 @@ async function test(browser) {
   await page.locator('#login-id').waitFor()
 }
 
-async function main() {
-  assert.equal(new URL(origin).hostname, 'nginx')
-  const browser = await chromium.launch({ headless: true })
-  try {
-    await test(browser)
-    process.stdout.write(JSON.stringify({ passed: true, version: browser.version() }))
-  } finally {
-    await browser.close()
-  }
-}
-// Emit only a source line for diagnosis. Assertions, headers, login values
-// and page contents must not leak to the host output.
-main().catch(error => {
-  const line = Number(error.stack?.match(/\[eval\]:(\d+):/)?.[1] || 0)
-  process.stdout.write(JSON.stringify({ passed: false, line }))
-})
+run(test)
