@@ -59,7 +59,8 @@ MHWildsCraftBook/
 ├── compose.test.yaml      試験用の一時DB。後続段階で試験ブラウザを追加
 ├── scripts/               環境別の初期化・検査・起動と移行、実DB検証
 ├── infra/
-│   ├── nginx/             各環境のHTTPSと画面・APIの振り分け
+│   ├── nginx/             開発・試験用のHTTPSと振り分け
+│   ├── release/           公開用Nginx、APIの起動とDBの権限設定
 │   └── terraform/         ネットワーク、EC2、RDSなどの定義
 ├── docs/                  要件、設計、機能定義、品質・運用手順
 └── ci/                    リポジトリの自動検証

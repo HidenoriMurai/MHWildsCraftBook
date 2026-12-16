@@ -1,0 +1,76 @@
+# AWS実演の準備と当日の手順
+
+[リリース確認表](release-checklist.md)と一緒に使う。8-1〜8-3で実施するのは、次のローカル検証と[費用確認](../infrastructure.md#5-費用の計算)まで。以下の各操作は、対象、影響、費用と期限を示して本人の承認を受ける。構築・IP返却・公開・復旧・撤去の判断は分ける。
+
+## 1. 手元とCIで行う検証
+
+Docker、Compose、Buildx、Python 3、OpenSSL、Gitを使う。TerraformはMacへインストールしない。リポジトリのルートで実行する。
+
+```sh
+python3 -I -B -S ci/test_release_ip.py -v
+python3 -I -B -S ci/test_demo.py -v
+python3 -B scripts/verify_infra.py
+python3 -B -u scripts/verify_production.py
+python3 -B scripts/estimate_demo.py
+python3 -B scripts/package_demo.py
+```
+
+- [Terraform検証](../../scripts/verify_infra.py)は[共通](../../infra/terraform/shared/main.tf)と[実演](../../infra/terraform/demo/inputs.tf)の定義、ロックファイル、モックテストだけを一時ディレクトリに複製する。Lambdaのzipを固定日時で作る。`fmt -check -recursive`、`init -backend=false -lockfile=readonly`、`validate`、`test` の順に実行する。イメージと署名済みProviderの取得以外はネットワークを切る。実際のStateやAWS設定をマウントしない。
+- [公開設定の隔離試験](../../scripts/verify_production.py)はDockerホストに合わせてGoをビルドする。ダミーの接続先、試験証明書、ランダムなパスワードと別々のDB権限を使い、ホストにポートを公開しない。試験ごとに新しい内部ネットワークと一時DBを使い、終了時にそのプロジェクトだけを片付ける。
+- [配布物生成](../../scripts/package_demo.py)は開始時のHEADを固定する。未コミットの変更は入らない。`out/<commit>/` にLinux ARM64の `bin/api`、`bin/migrate`、`bin/account`、`public/`、`runtime/`、`COMMIT`、`SHA256SUMS` が揃う。実行形式と実行ビットを検査し、同じ出力先には重ねない。表示されたマニフェストのSHA-256と対象コミットを配布物とは別に記録する。Macでは出力先で `shasum -a 256 -c SHA256SUMS` を実行する。
+
+## 2. 初回の共通環境（8-4以降）
+
+1. 請求画面で当月利用額と更新時刻を確認し、未反映分、税、残る保管、訓練を足す。値引き前で10ドルを超えたら見送り、いずれか不明なら保留する。`estimate_demo.py` の `--current` と `--pending` は確認した金額に限り指定し、超過見込みを `--extra` に加える。[Cost Explorer API](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/)は呼ばない。
+2. 本人が構築先アカウントと東京リージョン、構築用の一時権限、既存の同名リソースがないことを照合する。既存の承認済みプロファイルで実行する。`account_id` は対象アカウントの照合用。入力はリポジトリ外の非公開領域に置く。State、plan、認証情報、接続先、アドレス、実行ログをGitやPRに貼らない。
+3. [検証スクリプト](../../scripts/verify_infra.py)の固定イメージを使い、構築専用の作業コピーをDockerの作業ディレクトリにする。必要な入力ファイルと最小限の一時認証だけを読み取り専用で渡す。以下のTerraform操作はそのコンテナ内で行う。CI用の検証スクリプトに資格情報を渡さない。
+4. 初回のみ `shared` で暗号化された専用領域にローカルStateを置き、`terraform init -lockfile=readonly`、`terraform plan -out=shared.tfplan` を実行する。作成対象が非公開S3、バージョニング、SSE-S3、TLS必須ポリシー、SNS、月次予算に限られることを確認する。本人の承認後、確認済みのplanのみ反映する。
+5. S3作成とバージョニングの有効化を確認する。構築専用コピーの `shared/backend_override.tf` に下のブロックを用意し、バケット名と固定キー `shared/terraform.tfstate` は非公開のbackend設定に置く。`terraform init -migrate-state -backend-config=<設定ファイル>` でコピー元・先を照合した上で移行する。以後の共通環境操作では必ず同じbackendを選び、ローカルから再作成しない。旧版へのアクセスは管理者のみ。ロックファイルは読み書きと削除が必要で、State本体と権限を区別する。移行後の版、ロック、差分なしを確認し、ローカルの複製も保護する。
+6. SNSへの購読は本人がコンソールでEmailを選び、確認メールから本人確認する。購読確認待ちがなく、通知試験が届き、AWS Budgetsの月額12ドルと実績通知3・6・9・12ドルが同じトピックを参照することを確認する。メールアドレスはTerraformで管理しない。
+
+```hcl
+terraform {
+  backend "s3" {
+    region       = "ap-northeast-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+```
+
+## 3. 実演ごとの構築と予約
+
+| 順番 | 作業 | 進めない条件 |
+| --- | --- | --- |
+| 1 | 既存環境と重複しない `demo_id`（英小文字・数字6〜20文字）、`account_id`、Canonical公式Ubuntu 26.04 ARM64の `ami_id`、東京の異なる2つの `zones` を固定する。先頭のAZでEC2とRDSを同居させる | 提供状況・単価・費用・通知先が未確認 |
+| 2 | `started_at` を構築開始予定のUTC分境界（RFC3339、秒00、末尾Z）で固定し、JSTに換算した停止時刻も記録する。予定より早く作成せず、やり直しで期限を延長しない | 開始が過去、予約が間に合わない、または別の実演とStateを共用 |
+| 3 | `python3 -B scripts/verify_infra.py --package-only` で今回のLambdaを生成する。`demo` のS3 backendに共通バケットと `demo/<demo_id>/terraform.tfstate` を指定し、`terraform init -lockfile=readonly -backend-config=<設定ファイル>`。`release_approval=null`、`exposure="closed"` で `terraform plan -out=demo.tfplan` を確認する | 予定外の置換・削除、アカウント違い、ロック未確認 |
+| 4 | 承認後に確認済みplanを反映し、作成完了を待つ。予告、EC2、RDSの各予約と失敗監視を先に照合する。失敗時も課金中の対象を直ちに確認する | 予約が揃わない、意図しない受信経路がある |
+| 5 | `approval_candidates` の4項目を本人が非公開の画面で実リソースと照合する。実演ID・開始時刻・EC2 ID・割り当てIDを指定した返却承認を受けたら、その値だけを `release_approval` に設定する。依然として閉鎖したまま再計画し、Lambda・実行権限・4件目の予約とアラームを確認して反映する | 承認なし、対象の差し替え、時刻変更、監視未設定 |
+
+自動返却は5の完了後に有効になる。それまでは本人が停止とIPを監視する。停止と返却を同時には行わない。[予約の時系列](../infrastructure.md#3-terraformと停止予約)を手元のタイマーとも照合する。SSH鍵・22番受信は不要。管理にはSession Managerを使う。SSM Agent、IMDSv2、HTTPSでの外向き通信を確認する。
+
+## 4. 配置と公開（8-5以降）
+
+1. `out/<commit>` の内容だけを実行ビットを保持するアーカイブにする。対象の一時S3の `release/` 配下に置き、EC2で承認したオブジェクトだけを取得する。専用の新しい配置先で、手元の `SHA256SUMS` のダイジェスト、`sha256sum -c SHA256SUMS`、`COMMIT`、実行ビットを照合する。配置先は `/opt/mhw`。EC2からStateを読ませない。配布用S3のオブジェクトは撤去確認に含める。
+2. [RDSの信頼済みCA](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)を `/etc/mhw/rds-ca.pem` に配置する。RDS管理のマスター情報は本人の一時的なDB管理に限定する。空の `mhw_demo`、`utf8mb4_0900_bin`、TLS必須を確認する。Secrets Managerで `mhw-<demo_id>/{api,migrate,account}` に各々独立したランダム32バイトを小文字16進64桁の文字列として設定し、対応する同名の用途別DB利用者を `REQUIRE SSL` で作成する。入力は保護された経路で渡し、コマンド引数・環境変数・SQL履歴・セッション記録に値を残さない。
+3. `runtime/migrate.sql` をDB管理者が適用してから、移行用に `bin/migrate up` を一度実行する。版2、9表、[初期データ](../initial-data.md#3-初回投入後の照合)を照合する。その後 `runtime/roles.sql` を管理者が適用する。`bin/account create` は `loginId` と `password` のJSONを保護された標準入力から渡す。管理処理ごとに本人の限定権限で該当Secretを取得し、その用途の実行ユーザーだけが読める一時ファイルに渡す。終了時に一時領域と権限の失効を確認する。EC2の通常ロールに管理用Secretの読み取りを追加しない。
+4. 下表のAPI設定は `/etc/mhw/api.env` に置く。非特権の `mhw-api` 利用者、AWS CLI v2、Python 3と [systemd unit](../../infra/release/mhw-api.service)を用意する。起動前に [取得処理](../../infra/release/fetch_api.py)がインスタンスロールでAPI用Secretだけを取得する。再起動時も取得し直す。`bin/api check` の401判定を確認する。
+5. 証明書取得の承認後だけ `exposure="challenge"` と [検証専用設定](../../infra/release/challenge.conf)を使う。既定サイトを無効にし、`/var/lib/mhw-acme` をwebrootとして[短期IP証明書](../infrastructure.md#4-手動配置とhttps)を取得する。取得後は `closed` に戻す。裏付けのない自己署名証明書で公開しない。
+6. チェーンと鍵を `/etc/mhw/fullchain.pem`、`/etc/mhw/privkey.pem` に置き、[HTTPS設定](../../infra/release/https.conf)をNginxのhttpブロックから読み込む。`nginx -t`、IP SAN、期限、初期表示、APIエラー、ログ、監視、[復旧訓練](recovery.md)を確認する。本人の公開承認後、`exposure="https"` の差分を確認して反映する。公開受信は443番だけ。接続元の家庭用IPは固定しない。外出先の回線でも同じ実演先と証明書を使い、[ST-19と別端末の再取得](release-checklist.md#公開後)を確認する。
+
+| 実行環境変数 | 設定 |
+| --- | --- |
+| `APP_ENV` | `production`。APIはループバックの8080番で待ち受ける |
+| `DB_INSTANCE_ID`、`DB_HOST` | `mhw-<demo_id>` と、その識別子で始まる東京のRDSエンドポイント。復元先も別の承認済み識別子と照合する |
+| `DB_PORT`、`DB_NAME`、`DB_CA_FILE` | `3306`、`mhw_demo`、`/etc/mhw/rds-ca.pem`。TLS 1.2以上、サーバー名とCA検証、UTCセッションを必須にする |
+| `DB_USER`、`DB_PASSWORD_FILE` | `mhw_demo_<role>` と `/run/mhw-<role>/<role>_password`。用途は `api`、`migrate`、`account` のいずれか |
+| API専用の `PUBLIC_IPV4`、`APP_ORIGIN` | 今回のElastic IPと、そのIPだけをホストとするHTTPSオリジン。末尾スラッシュなし |
+| API専用の `LOGIN_FAILURE_LIMIT`、`LOGIN_WINDOW_MINUTES`、`LOGIN_BLOCK_MINUTES` | 順に5、10、5。管理ツールには不要 |
+
+## 5. 自動返却と手動撤去
+
+- 30分前の予告で保存を終え、全端末でログアウトする。必要なら管理処理の `revoke-all` で全セッションを失効させる。実演先IPを再利用しない。早く終わった場合も撤去対象を確認して個別承認を取る。
+- 期限でEC2・RDS双方の停止結果を確認する。5分後のLambdaは今回の割り当て、タグ、停止済みEC2、主ネットワークインターフェースを照合する。中断時は関連付け解除済みの状態から再確認する。割り当てが残る、停止できない、通知が届かない場合は[監視手順](monitoring.md)に従う。手動の関連付け解除と返却には別に承認を取る。
+- **返却後に通常のplanを反映しない。** Stateとのずれから新しいIPを取得するおそれがある。本人が対象IDとタグ、保管データ、費用に同意してから実演環境だけの撤去計画を作る。事前にRDS削除保護の解除、一時S3の中身の整理、最終スナップショット作成の可否も個別に確認する。解放済みの場合、承認された保護解除は対象RDSだけに行い、通常の再構築を避ける。`terraform plan -destroy` で最新の状態を再照合し、承認した計画だけを実施する。中断時は予約・停止・課金残存を直ちに再確認する。
+- ルートEBSはEC2終了後も残す設定。最終スナップショット、復旧用DB・ディスク、保持バックアップ、Secretの削除待ち、予約とロール、監視、ログ、配布物、Elastic IPの残存を照合する。自動削除に頼らず、残す理由と費用、破棄承認、次回確認時刻を個別に記録する。共通S3、State旧版、予算とSNSは別管理。翌日、請求と未反映分を再確認し、反映が遅れた場合は再確認日を決めて[確認表](release-checklist.md#撤去と翌日の確認)に記録する。

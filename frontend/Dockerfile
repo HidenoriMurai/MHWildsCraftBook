@@ -13,5 +13,11 @@ COPY mock/assets /home/mock/assets
 FROM base AS check
 RUN npm run lint && npm run typecheck && npm test && npm run build
 
+FROM base AS bundle
+RUN npm run build
+
+FROM scratch AS release
+COPY --from=bundle /home/node/dist/ /public/
+
 FROM base AS dev
 CMD ["npm", "run", "dev"]

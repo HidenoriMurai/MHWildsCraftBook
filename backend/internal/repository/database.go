@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -18,7 +19,14 @@ type Database struct{ *sql.DB }
 
 func Open(cfg config.Config, migration bool) (Database, error) {
 	conn := mysql.NewConfig()
-	conn.Net, conn.Addr = "tcp", "db:3306"
+	conn.Net, conn.Addr = "tcp", net.JoinHostPort(cfg.DBHost, "3306")
+	if cfg.Environment == "production" {
+		if cfg.TLS == nil || cfg.TLS.InsecureSkipVerify || cfg.TLS.RootCAs == nil || cfg.DBHost == "" || cfg.TLS.ServerName != cfg.DBHost {
+			return Database{}, errors.New("DB TLS 設定を確認してください")
+		}
+		conn.TLS = cfg.TLS.Clone()
+		conn.Params = map[string]string{"time_zone": "'+00:00'"}
+	}
 	conn.DBName, conn.User, conn.Passwd = cfg.Database, cfg.User, cfg.Password
 	// This collation ID does not fit in the handshake's single byte.
 	if err := conn.Apply(mysql.Charset("utf8mb4", "utf8mb4_0900_bin")); err != nil {
@@ -51,7 +59,10 @@ func (d Database) Identity(ctx context.Context) (name, collation, timezone strin
 func ConnectionError(err error) error {
 	var server *mysql.MySQLError
 	var network net.Error
+	var certificate *tls.CertificateVerificationError
 	switch {
+	case errors.As(err, &certificate):
+		return errors.New("DB接続エラー（証明書検証）")
 	case errors.As(err, &server):
 		return fmt.Errorf("DB接続エラー（MySQL %d）", server.Number)
 	case errors.As(err, &network):

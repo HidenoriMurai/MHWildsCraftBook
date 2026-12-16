@@ -142,7 +142,7 @@ flowchart TD
 
 品質チェックスキルからは、まずリポジトリに定義済みのスクリプト、タスクランナー、言語やプラットフォームの標準コマンドを優先する。
 
-[GitHub Actions の CI](../../.github/workflows/ci.yml) は、PR の作成・再オープン・作業ブランチへの追加 push 時に文書・設定・フック、機能設計・テスト設計、画面、API、実DB、端末間共有・総合テストの6ジョブを実行する。変更ファイルにかかわらず全項目を対象とし、エラーがあれば該当ジョブが失敗する。
+[GitHub Actions の CI](../../.github/workflows/ci.yml) は、PR の作成・再オープン・作業ブランチへの追加 push 時に文書・設定・フック、機能設計・テスト設計、画面、API、実DB、端末間共有・総合テスト、公開用ビルド・HTTPS・自動解放・Terraformの7ジョブを実行する。変更ファイルにかかわらず全項目を対象とし、エラーがあれば該当ジョブが失敗する。
 
 | 検証 | 対象 |
 | --- | --- |
@@ -166,6 +166,10 @@ python3 -I -B -S -m unittest discover -s ci -v
 ```sh
 python3 -I -B -S -m unittest discover -s ci -p 'test_design.py' -v
 ```
+
+### 公開用ビルドとインフラの検査
+
+[公開用の手元とCIの確認](../operations/aws-demo.md)を第7ジョブで行う。公開アプリは試験用CAと隔離DBで、環境定義はモックProviderで、IP返却と通知はメモリー上の代替処理で確認する。CIにAWS資格情報や実Stateへのアクセスを渡さない。実機・公開証明書・実サービスの通知・実Stateでの変更確認は[リリース確認表](../operations/release-checklist.md)に分ける。
 
 ### 画面・API・実DBの3ジョブ
 

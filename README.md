@@ -71,6 +71,19 @@ python3 -B -u scripts/verify_stage7.py --performance
 
 1つ目はPRのCIでも実行し、隔離MySQLに対する保存の競合、通信中断、再ログイン後の復帰と既存機能を確認します。2つ目はMac専用です。レシピ500件・素材500種類で[10操作](docs/quality/test-design.md#主要操作の性能測定)を各20回計測します。各試験の終了時に専用の環境を片付けます。実機と公開環境の確認は第8段階です。
 
+## AWS実演の準備を手元で確認する
+
+DockerとPythonで公開用アプリとインフラ定義を検査します。AWSへの接続やMacへのTerraformインストールは不要です。
+
+```sh
+python3 -B -u scripts/verify_production.py
+python3 -B scripts/verify_infra.py
+python3 -B scripts/estimate_demo.py
+python3 -B scripts/package_demo.py
+```
+
+配布物はコミット済みのHEADから `out/<commit>/` に生成します。[AWS実演の手順](docs/operations/aws-demo.md)にチェックサムの照合、承認と停止予約、IP自動解放、手動撤去をまとめました。[構築前の確認](docs/operations/release-checklist.md#構築前)が残る間は構築を保留します。
+
 ## 操作モックを試す
 
 1. リポジトリ内の `mock/index.html` をブラウザで直接開きます。インストール、ビルド、サーバー起動は不要です。
