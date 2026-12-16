@@ -9,6 +9,9 @@ mock_provider "aws" {
   mock_resource "aws_instance" {
     defaults = { id = "i-00000000000000000", primary_network_interface_id = "eni-00000000000000000" }
   }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:ap-northeast-1:000000000000:function:mhw-abc123-return-ip" }
+  }
   mock_resource "aws_eip" {
     defaults = { id = "eipalloc-00000000000000000" }
   }
@@ -51,6 +54,7 @@ run "closed" {
       alltrue([for name in ["ec2", "rds"] : aws_scheduler_schedule.timer[name].schedule_expression == "at(2026-12-17T02:00:00)"]) &&
       jsondecode(aws_scheduler_schedule.timer["ec2"].target[0].input).InstanceIds[0] == aws_instance.web.id &&
       jsondecode(aws_scheduler_schedule.timer["rds"].target[0].input).DBInstanceIdentifier == "mhw-abc123" &&
+      length(aws_cloudwatch_metric_alarm.failure) == 1 &&
       aws_cloudwatch_metric_alarm.failure["scheduler"].metric_name == "InvocationDroppedCount"
     )
     error_message = "Verify scoped timers before approval"
@@ -74,6 +78,62 @@ run "mismatched_id" {
     }
   }
   expect_failures = [aws_lambda_function.release[0]]
+}
+
+run "approved_closed" {
+  command = plan
+  variables {
+    exposure = "closed"
+    release_approval = {
+      instance_id = "i-00000000000000000", allocation_id = "eipalloc-00000000000000000"
+      demo_id     = "abc123", started_at = "2026-12-16T20:00:00Z"
+    }
+  }
+  assert {
+    condition = (
+      output.approval_candidates == var.release_approval &&
+      length(aws_vpc_security_group_ingress_rule.web) == 0 &&
+      !aws_db_instance.db.publicly_accessible &&
+      aws_vpc_security_group_ingress_rule.mysql.referenced_security_group_id == aws_security_group.web.id &&
+      aws_vpc_security_group_ingress_rule.mysql.from_port == 3306 &&
+      aws_vpc_security_group_ingress_rule.mysql.to_port == 3306
+    )
+    error_message = "IP返却の承認後も外部受信を閉じ、DB接続元を今回のEC2に限定してください。"
+  }
+  assert {
+    condition = (
+      { for name, timer in aws_scheduler_schedule.timer : name => timer.schedule_expression } == {
+        warning = "at(2026-12-17T01:30:00)"
+        ec2     = "at(2026-12-17T02:00:00)"
+        rds     = "at(2026-12-17T02:00:00)"
+        release = "at(2026-12-17T02:05:00)"
+      } &&
+      alltrue([for t in aws_scheduler_schedule.timer :
+        t.state == "ENABLED" && t.schedule_expression_timezone == "UTC" && t.flexible_time_window[0].mode == "OFF"
+      ]) &&
+      aws_scheduler_schedule.timer["warning"].target[0].arn == "arn:aws:sns:ap-northeast-1:000000000000:mhw-craftbook-notice" &&
+      aws_scheduler_schedule.timer["ec2"].target[0].arn == "arn:aws:scheduler:::aws-sdk:ec2:stopInstances" &&
+      aws_scheduler_schedule.timer["rds"].target[0].arn == "arn:aws:scheduler:::aws-sdk:rds:stopDBInstance" &&
+      jsondecode(aws_scheduler_schedule.timer["ec2"].target[0].input).InstanceIds == [aws_instance.web.id] &&
+      jsondecode(aws_scheduler_schedule.timer["rds"].target[0].input).DBInstanceIdentifier == aws_db_instance.db.identifier &&
+      aws_scheduler_schedule.timer["release"].target[0].arn == aws_lambda_function.release[0].arn &&
+      aws_lambda_function.release[0].environment[0].variables["INSTANCE_ID"] == aws_instance.web.id &&
+      aws_lambda_function.release[0].environment[0].variables["ALLOCATION_ID"] == aws_eip.demo.id
+    )
+    error_message = "予告・停止2件の時刻と対象を保ち、承認したIPの返却を停止の5分後に予約してください。"
+  }
+  assert {
+    condition = (
+      length(aws_cloudwatch_metric_alarm.failure) == 4 &&
+      toset([for alarm in aws_cloudwatch_metric_alarm.failure : alarm.metric_name]) == toset([
+        "InvocationDroppedCount", "Errors", "AsyncEventsDropped", "Throttles"
+      ]) &&
+      alltrue([for alarm in aws_cloudwatch_metric_alarm.failure :
+        one(alarm.alarm_actions) == aws_scheduler_schedule.timer["warning"].target[0].arn
+      ])
+    )
+    error_message = "予約の配信失敗と返却関数の異常を4つのアラームで予告と同じSNSに通知してください。"
+  }
 }
 
 run "approved" {
