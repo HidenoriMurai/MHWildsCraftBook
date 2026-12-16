@@ -440,7 +440,9 @@ dialog h2 .icon { width: 24px; height: 24px; }
 @media (hover: hover) {
   .btn:not(:disabled):hover { filter: brightness(.96); }
   .primary:hover { background: #153f30; }
-  .row:hover, .methods button:hover, .ingredient:hover, .star:hover, .plain:not(:disabled):hover { background-color: #eef3e9; }
+  /* 選択枠を覆わないように、レシピの背景は星を含む行全体に描く。 */
+  .recipe-row:has(> .row:not([aria-current]):hover), .material-rows .row:hover,
+  .methods button:hover, .ingredient:hover, .star:hover, .plain:not(:disabled):hover { background-color: #eef3e9; }
   .star:hover .icon { stroke: var(--gold); }
 }
 @media (max-width: 370px) {
@@ -532,11 +534,16 @@ dialog h2 .icon { width: 24px; height: 24px; }
   .star { margin-inline: 4px 8px; }
   .recipe-row:has([aria-current]), .material-rows .row[aria-current] {
     background: #e9f2e7;
-    box-shadow: inset 0 0 0 2px var(--green);
     border-color: transparent;
     position: relative;
     border-radius: 11px;
   }
+  /* 子ボタンの背景より手前に、行の寸法を変えずに選択枠を描く。 */
+  .recipe-row:has(> .row[aria-current]) {
+    outline: 2px solid var(--green);
+    outline-offset: -2px;
+  }
+  .material-rows .row[aria-current] { box-shadow: inset 0 0 0 2px var(--green); }
   .recipe-row:has([aria-current])::before, .material-rows .row[aria-current]::before {
     content: "";
     position: absolute;
