@@ -19,14 +19,23 @@ python3 -B scripts/package_demo.py
 - [公開設定の隔離試験](../../scripts/verify_production.py)はDockerホストに合わせてGoをビルドする。ダミーの接続先、試験証明書、ランダムなパスワードと別々のDB権限を使い、ホストにポートを公開しない。試験ごとに新しい内部ネットワークと一時DBを使い、終了時にそのプロジェクトだけを片付ける。
 - [配布物生成](../../scripts/package_demo.py)は開始時のHEADを固定する。未コミットの変更は入らない。`out/<commit>/` にLinux ARM64の `bin/api`、`bin/migrate`、`bin/account`、`public/`、`runtime/`、`COMMIT`、`SHA256SUMS` が揃う。実行形式と実行ビットを検査し、同じ出力先には重ねない。表示されたマニフェストのSHA-256と対象コミットを配布物とは別に記録する。Macでは出力先で `shasum -a 256 -c SHA256SUMS` を実行する。
 
-## 2. 初回の共通環境（8-4以降）
+[実演用モック試験](../../infra/terraform/demo/demo.tftest.hcl)では、IP返却の承認前（`closed`）と承認後（`approved_closed`）を比較する。外部受信はどちらも0件。予約は3件から4件、異常通知のアラームは1件から4件になる。HTTPSを許可する試験は別に行う。
+
+## 2. 初回の共通環境（8-4）
+
+[構築前の確認](release-checklist.md#構築前)を終えてから共通環境を用意する。すでにある場合は、既存のStateと通知設定を照合して再利用する。Stateの所在が不明な場合や作成途中の資源がある場合は、新しいローカルStateから作成しない。
 
 1. 請求画面で当月利用額と更新時刻を確認し、未反映分、税、残る保管、訓練を足す。値引き前で10ドルを超えたら見送り、いずれか不明なら保留する。`estimate_demo.py` の `--current` と `--pending` は確認した金額に限り指定し、超過見込みを `--extra` に加える。[Cost Explorer API](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/)は呼ばない。
 2. 本人が構築先アカウントと東京リージョン、構築用の一時権限、既存の同名リソースがないことを照合する。既存の承認済みプロファイルで実行する。`account_id` は対象アカウントの照合用。入力はリポジトリ外の非公開領域に置く。State、plan、認証情報、接続先、アドレス、実行ログをGitやPRに貼らない。
 3. [検証スクリプト](../../scripts/verify_infra.py)の固定イメージを使い、構築専用の作業コピーをDockerの作業ディレクトリにする。必要な入力ファイルと最小限の一時認証だけを読み取り専用で渡す。以下のTerraform操作はそのコンテナ内で行う。CI用の検証スクリプトに資格情報を渡さない。
-4. 初回のみ `shared` で暗号化された専用領域にローカルStateを置き、`terraform init -lockfile=readonly`、`terraform plan -out=shared.tfplan` を実行する。作成対象が非公開S3、バージョニング、SSE-S3、TLS必須ポリシー、SNS、月次予算に限られることを確認する。本人の承認後、確認済みのplanのみ反映する。
-5. S3作成とバージョニングの有効化を確認する。構築専用コピーの `shared/backend_override.tf` に下のブロックを用意し、バケット名と固定キー `shared/terraform.tfstate` は非公開のbackend設定に置く。`terraform init -migrate-state -backend-config=<設定ファイル>` でコピー元・先を照合した上で移行する。以後の共通環境操作では必ず同じbackendを選び、ローカルから再作成しない。旧版へのアクセスは管理者のみ。ロックファイルは読み書きと削除が必要で、State本体と権限を区別する。移行後の版、ロック、差分なしを確認し、ローカルの複製も保護する。
-6. SNSへの購読は本人がコンソールでEmailを選び、確認メールから本人確認する。購読確認待ちがなく、通知試験が届き、AWS Budgetsの月額12ドルと実績通知3・6・9・12ドルが同じトピックを参照することを確認する。メールアドレスはTerraformで管理しない。
+
+### 共通基盤の反映とState移行
+
+[保存済みplanの適用時は再確認を求められない](https://developer.hashicorp.com/terraform/cli/commands/apply)。実行前に必ず本人の承認を得る。変更内容が変わった場合は再計画して承認を取り直す。
+
+1. 初回のみ `shared` で暗号化された専用領域にローカルStateを置き、`terraform init -lockfile=readonly`、`terraform plan -out=shared.tfplan` を実行する。作成対象が非公開S3、バージョニング、SSE-S3、TLS必須ポリシー、SNS、月次予算に限られることを確認する。対象、費用、権限とStateの移行先を本人と確認し、共通基盤の承認を受けてから `terraform apply shared.tfplan` を実行する。
+2. 非公開設定、暗号化、TLS必須ポリシーとバージョニングを照合する。[初回の有効化から15分待って](https://docs.aws.amazon.com/AmazonS3/latest/userguide/manage-versioning-examples.html)Stateを書き込む。構築専用コピーの `shared/backend_override.tf` に下のブロックを用意し、バケット名と固定キー `shared/terraform.tfstate` は非公開のbackend設定に置く。`terraform init -migrate-state -backend-config=<設定ファイル>` でコピー元・先を照合した上で移行する。以後の共通環境操作では必ず同じbackendを選び、ローカルから再作成しない。旧版へのアクセスは管理者のみ。ロックファイルは読み書きと削除が必要で、State本体と権限を区別する。移行後の版、ロック、差分なしを確認し、ローカルの複製も保護する。
+3. 本人がSNSのコンソールでEmail購読を登録し、確認メールから購読を確定する。本人の購読だけが有効で確認待ちがなく、月額12ドルのAWS Budgetsで実績通知3・6・9・12ドルがすべて同じトピックを参照することを確認する。本人の了承を得てテスト通知を1通送り、受信を確認する。予算のしきい値到達による配信実績とは区別する。メールアドレスはTerraformで管理しない。
 
 ```hcl
 terraform {
@@ -40,15 +49,28 @@ terraform {
 
 ## 3. 実演ごとの構築と予約
 
+[共通基盤の確認表](release-checklist.md#8-4-共通基盤)を満たしたら、費用と通知先を再確認する。6時間は実演用リソースの構築開始から数える。8-5の準備や撤去まで立ち会える時間帯を本人と決めてから、次の手順に進む。
+
 | 順番 | 作業 | 進めない条件 |
 | --- | --- | --- |
 | 1 | 既存環境と重複しない `demo_id`（英小文字・数字6〜20文字）、`account_id`、Canonical公式Ubuntu 26.04 ARM64の `ami_id`、東京の異なる2つの `zones` を固定する。先頭のAZでEC2とRDSを同居させる | 提供状況・単価・費用・通知先が未確認 |
-| 2 | `started_at` を構築開始予定のUTC分境界（RFC3339、秒00、末尾Z）で固定し、JSTに換算した停止時刻も記録する。予定より早く作成せず、やり直しで期限を延長しない | 開始が過去、予約が間に合わない、または別の実演とStateを共用 |
+| 2 | `started_at` を構築開始予定のUTC分境界（RFC3339、秒00、末尾Z）で固定し、JSTに換算した停止時刻も記録する。初回適用は合意した開始分に行う。未着手のまま過ぎたら再計画する。作成開始後はやり直しでも期限を延長しない | 予約が間に合わない、または別の実演とStateを共用 |
 | 3 | `python3 -B scripts/verify_infra.py --package-only` で今回のLambdaを生成する。`demo` のS3 backendに共通バケットと `demo/<demo_id>/terraform.tfstate` を指定し、`terraform init -lockfile=readonly -backend-config=<設定ファイル>`。`release_approval=null`、`exposure="closed"` で `terraform plan -out=demo.tfplan` を確認する | 予定外の置換・削除、アカウント違い、ロック未確認 |
-| 4 | 承認後に確認済みplanを反映し、作成完了を待つ。予告、EC2、RDSの各予約と失敗監視を先に照合する。失敗時も課金中の対象を直ちに確認する | 予約が揃わない、意図しない受信経路がある |
-| 5 | `approval_candidates` の4項目を本人が非公開の画面で実リソースと照合する。実演ID・開始時刻・EC2 ID・割り当てIDを指定した返却承認を受けたら、その値だけを `release_approval` に設定する。依然として閉鎖したまま再計画し、Lambda・実行権限・4件目の予約とアラームを確認して反映する | 承認なし、対象の差し替え、時刻変更、監視未設定 |
+| 4 | 作成対象、IAMロール、費用、撤去対象と期限を示し、実演環境の承認後に `terraform apply demo.tfplan` を実行する。予告、EC2停止、RDS停止の予約3件と配信失敗アラーム1件を照合する | 予約が揃わない、意図しない受信経路がある |
+| 5 | `approval_candidates` の4項目を本人が非公開の画面で実リソースと照合する。実演ID・開始時刻・EC2 ID・割り当てIDを指定した返却承認を受けたら、その値だけを `release_approval` に設定する。`exposure="closed"` のまま `terraform plan -out=release.tfplan` で返却用Lambda、実行権限、4件目の予約、追加アラーム3件の差分を本人と確認し、承認された計画を `terraform apply release.tfplan` で反映する | 承認なし、対象の差し替え、時刻変更、監視未設定 |
 
 自動返却は5の完了後に有効になる。それまでは本人が停止とIPを監視する。停止と返却を同時には行わない。[予約の時系列](../infrastructure.md#3-terraformと停止予約)を手元のタイマーとも照合する。SSH鍵・22番受信は不要。管理にはSession Managerを使う。SSM Agent、IMDSv2、HTTPSでの外向き通信を確認する。
+
+### 8-4の完了確認
+
+- EC2の状態チェックとSession Managerの管理接続、RDSの利用可能状態を確認する。EC2に付いた全セキュリティグループで受信が0件、RDSは非公開で今回のEC2のグループからのTCP 3306だけを許可していることを照合する。
+- AWS側で予約4件が有効、時刻はUTC、柔軟な時間枠は無効であることを確認する。開始から330分で本人への予告、360分でEC2とRDSの停止、365分で今回の返却関数の呼び出しとなる。各対象とロール、[異常監視4件](monitoring.md#2-異常の目安と初動)の指標・対象・通知先を確認する。
+- 共通・実演の各作業ディレクトリで、反映時と同じ入力を使い、ロックを有効にして [`terraform plan -detailed-exitcode`](https://developer.hashicorp.com/terraform/cli/commands/plan) を実行する。終了コード0で差分なし、1はエラー、2は差分あり。1・2の場合は内容を確認し、自動で再適用しない。
+- [確認表](release-checklist.md#8-4-非公開の実演環境)に記録し、残り時間を本人に伝える。アプリ配置・証明書取得は8-5以降。予約の実行結果は期限到達後に別途確認する。
+
+### 構築を中断したとき
+
+適用途中でもAWS側の作成状況とStateを照合し、EC2・EBS・RDS・Elastic IPなどの課金対象、停止予約の有無と期限を直ちに本人へ報告する。予約が欠けている場合は手元のタイマーを使い、期限にEC2とRDSの稼働状態、5分後にIPの残存を確認する。再開までの保管費と次の確認時刻を決め、必要な停止・手動返却・撤去は対象ごとに承認を取る。[IP返却後は通常のplanを反映しない](#5-自動返却と手動撤去)。
 
 ## 4. 配置と公開（8-5以降）
 
