@@ -3,7 +3,7 @@ import { ref, useTemplateRef } from 'vue'
 import { numberLabel, type Detail } from '../api/recipes'
 
 defineProps<{ recipe: Detail; pending: boolean; failure: string; refresh: boolean }>()
-defineEmits<{ confirm: []; reload: [] }>()
+const emit = defineEmits<{ confirm: []; reload: []; dismiss: [] }>()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const visible = ref(false)
@@ -15,6 +15,7 @@ function ask() {
 function close() {
   visible.value = false
   trigger.value?.focus()
+  emit('dismiss')
 }
 </script>
 

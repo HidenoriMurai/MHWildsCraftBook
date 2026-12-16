@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { ApiError, detailPath, materialPath, numberLabel, reason, type Category, type Favorite } from '../api/recipes'
-import { useBook } from '../composables/book'
+import { useBook, type PendingChange } from '../composables/book'
 import { useReading } from '../composables/useReading'
 import ItemIcon from '../components/ItemIcon.vue'
 import DeleteRecipe from '../components/DeleteRecipe.vue'
@@ -15,7 +15,8 @@ const categories = ref<Category[]>([])
 const category = (id: number | null) => categories.value.find(v => v.categoryId === id)?.name ?? ''
 const deleting = ref(false)
 const deleteError = ref('')
-const needsRefresh = ref(false)
+const deleteReason = ref('')
+const deletionCheck = useTemplateRef<HTMLButtonElement>('deletionCheck')
 const starring = ref(false)
 const starError = ref('')
 const pickerKey = ref(0)
@@ -49,7 +50,7 @@ const { showList, showDetail, requested, caller, rows, detail, loading, listErro
 const target = computed(() => requested.value ?? state.selected)
 watch(target, () => {
   deleteError.value = ''
-  needsRefresh.value = false
+  deleteReason.value = ''
 })
 const empty = computed(() => {
   if (!total.value) return 'レシピがありません。'
@@ -75,10 +76,11 @@ async function toggle(row: Favorite) {
   const source = document.activeElement
   const fromDetail = source?.matches('article .star')
   let restoreStar = !!source?.matches('.star')
-  state.checkFavorite = { id, desired: !row.favorite }
+  state.checkFavorite = { id, desired: !row.favorite, recipeVersion: row.recipeVersion }
+  const check = state.checkFavorite
   try {
     const saved = await api.favorite(row)
-    if (state.checkFavorite?.id !== id) return
+    if (state.checkFavorite !== check) return
     state.checkFavorite = undefined
     const current = rows.value.find(r => r.recipeId === id)
     if (current) Object.assign(current, saved)
@@ -92,7 +94,7 @@ async function toggle(row: Favorite) {
       await reload()
     }
   } catch (e) {
-    if (state.checkFavorite?.id !== id) return
+    if (state.checkFavorite !== check) return
     const code = e instanceof ApiError ? e.code : 'SAVE_OUTCOME_UNKNOWN'
     if (!['VERSION_CONFLICT', 'NOT_FOUND', 'SAVE_OUTCOME_UNKNOWN'].includes(code)) state.checkFavorite = undefined
     starError.value = reason(e)
@@ -109,77 +111,114 @@ async function toggle(row: Favorite) {
   }
 }
 
+// A check can outlive the selected row. Only refresh the open detail in place
+// when it is the one we need to compare.
+async function latestRecipe({ id, recipeVersion }: PendingChange) {
+  if (showDetail.value && target.value === id) {
+    await reload(false, id)
+    // A write can finish between reads. If filters hid the row, compare
+    // with the pre-write version so the count and membership catch up too.
+    const listedVersion = rows.value.find(r => r.recipeId === id)?.recipeVersion
+    if (detail.value?.recipeId === id && (listedVersion ?? recipeVersion) < detail.value.recipeVersion) {
+      await reload(false, id)
+    }
+    if (removed.value) return null
+    return detail.value?.recipeId === id ? detail.value : undefined
+  }
+  try {
+    const current = await api.detail(id)
+    await reload()
+    return current
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'NOT_FOUND') return null
+    throw e
+  }
+}
+
 async function checkFavorite() {
   const check = state.checkFavorite
-  if (!check || starring.value) return
+  if (!check || starring.value || deleting.value) return
   starring.value = true
+  check.unchanged = false
+  starError.value = ''
   try {
-    const current = await api.detail(check.id)
-    if (state.checkFavorite !== check) return
-    state.notice = 'No. ' + numberLabel(check.id) + (check.desired ? ' の登録' : ' の解除') + 'をリクエストしました。現在は' +
-      (current.favorite ? '★ 登録済み' : '☆ 未登録') + 'です。'
-  } catch (e) {
-    if (state.checkFavorite !== check) return
-    if (!(e instanceof ApiError) || e.code !== 'NOT_FOUND') {
-      starError.value = reason(e)
+    const current = await latestRecipe(check)
+    if (state.checkFavorite !== check || current === undefined) return
+    if (current && current.favorite !== check.desired && current.recipeVersion === check.recipeVersion) {
+      check.unchanged = true
       return
     }
-    state.notice = 'この作り方は削除されました。'
+    state.checkFavorite = undefined
+    state.notice = current ? 'No. ' + numberLabel(check.id) + ' は現在' +
+      (current.favorite ? '★ 登録済み' : '☆ 未登録') + 'です。' : 'この作り方は削除されました。'
+    if (!current || (target.value === check.id && filters.favoritesOnly && !current.favorite)) index()
+  } catch (e) {
+    if (state.checkFavorite === check) starError.value = reason(e)
   } finally {
     starring.value = false
   }
-  state.checkFavorite = undefined
-  starError.value = ''
-  if (target.value === check.id && filters.favoritesOnly) index()
-  else void reload()
 }
 
 async function remove() {
   const r = detail.value
-  if (!r || deleting.value || needsRefresh.value) return
+  if (!r || deleting.value || state.checkDeletion || deleteReason.value) return
   deleting.value = true
   deleteError.value = ''
-  state.checkDeletion = r.recipeId
+  state.checkDeletion = { id: r.recipeId, recipeVersion: r.recipeVersion, productVersion: r.product.itemVersion }
+  const check = state.checkDeletion
   try {
     await api.remove(r)
-    if (state.checkDeletion !== r.recipeId) return
+    if (state.checkDeletion !== check) return
     state.checkDeletion = undefined
     state.notice = 'No. ' + numberLabel(r.recipeId) + ' を削除しました。'
     index()
   } catch (error) {
-    if (state.checkDeletion !== r.recipeId) return
+    if (state.checkDeletion !== check) return
     const code = error instanceof ApiError ? error.code : 'SAVE_OUTCOME_UNKNOWN'
     if (code !== 'SAVE_OUTCOME_UNKNOWN') state.checkDeletion = undefined
-    needsRefresh.value = ['NOT_FOUND', 'VERSION_CONFLICT', 'SAVE_OUTCOME_UNKNOWN'].includes(code)
-    deleteError.value = code === 'SAVE_OUTCOME_UNKNOWN' ? '削除結果を確認できません。最新の状態を確認してください。' : reason(error)
+    if (['NOT_FOUND', 'VERSION_CONFLICT', 'SAVE_OUTCOME_UNKNOWN'].includes(code)) deleteReason.value = code
+    if (code === 'NOT_FOUND') deleteError.value = 'この作り方は削除されました。'
+    else if (code === 'SAVE_OUTCOME_UNKNOWN') deleteError.value = '削除結果を確認できません。最新の状態を確認してください。'
+    else deleteError.value = reason(error)
   } finally {
     deleting.value = false
   }
 }
+async function dismissDeletion() {
+  if (deleteReason.value !== 'SAVE_OUTCOME_UNKNOWN') return
+  deleteReason.value = deleteError.value = ''
+  await nextTick()
+  deletionCheck.value?.focus()
+}
 async function checkDeletion() {
-  if (deleting.value) return
-  const id = state.checkDeletion
-  if (id) {
-    deleting.value = true
-    try {
-      await api.detail(id)
-      if (state.checkDeletion !== id) return
-      state.notice = 'No. ' + numberLabel(id) + ' は現在も登録されています。'
-    } catch (e) {
-      if (state.checkDeletion !== id) return
-      if (!(e instanceof ApiError) || e.code !== 'NOT_FOUND') {
-        deleteError.value = reason(e)
-        return
-      }
-      state.notice = 'No. ' + numberLabel(id) + ' は削除されています。'
-    } finally {
-      deleting.value = false
+  if (deleting.value || starring.value) return
+  const code = deleteReason.value
+  const check = state.checkDeletion
+  deleteReason.value = ''
+  deleteError.value = ''
+  if (code === 'VERSION_CONFLICT') return reload(true, target.value)
+  if (code === 'NOT_FOUND') {
+    state.notice = 'この作り方は削除されました。'
+    return index()
+  }
+  if (!check) return
+  deleting.value = true
+  check.unchanged = false
+  try {
+    const current = await latestRecipe(check)
+    if (state.checkDeletion !== check || current === undefined) return
+    if (current && current.recipeVersion === check.recipeVersion && current.product.itemVersion === check.productVersion) {
+      check.unchanged = true
+      return
     }
     state.checkDeletion = undefined
+    state.notice = 'No. ' + numberLabel(check.id) + (current ? ' は現在も登録されています。' : ' は削除されています。')
+    if (!current) index()
+  } catch (e) {
+    if (state.checkDeletion === check) deleteError.value = reason(e)
+  } finally {
+    deleting.value = false
   }
-  needsRefresh.value = false
-  deleteError.value = ''
-  index()
 }
 </script>
 
@@ -190,11 +229,16 @@ async function checkDeletion() {
       {{ starError }}
       <template v-if="state.checkFavorite">
         No. {{ numberLabel(state.checkFavorite.id) }} の{{ state.checkFavorite.desired ? '登録' : '解除' }}結果を確認してください。
-        <button class="btn" :disabled="starring" @click="checkFavorite">最新の星を確認</button>
+        <template v-if="state.checkFavorite.unchanged">星はまだ変わっていません。処理中の可能性があります。</template>
+        <button class="btn" :disabled="starring || deleting" @click="checkFavorite">最新の星を確認</button>
+        <button v-if="state.checkFavorite.unchanged" class="btn" :disabled="starring" @click="state.checkFavorite = undefined; starError = ''">確認を終える</button>
       </template>
     </p>
-    <p v-if="state.checkDeletion && !deleting && !needsRefresh" class="notice mb-4" role="alert">
-      {{ deleteError || '削除結果を確認してください。' }} <button class="btn" @click="checkDeletion">最新の状態を確認</button>
+    <p v-if="state.checkDeletion && !deleting && !deleteReason" class="notice mb-4" role="alert">
+      {{ deleteError }} No. {{ numberLabel(state.checkDeletion.id) }} の削除結果を確認してください。
+      <template v-if="state.checkDeletion.unchanged">現在も登録されています。処理中の可能性があります。</template>
+      <button ref="deletionCheck" class="btn" :disabled="starring" @click="checkDeletion">最新の状態を確認</button>
+      <button v-if="state.checkDeletion.unchanged" class="btn" @click="state.checkDeletion = undefined; deleteError = ''">確認を終える</button>
     </p>
     <div class="reading">
       <section v-show="showList" class="min-w-0">
@@ -228,7 +272,7 @@ async function checkDeletion() {
           </div>
         </fieldset>
         <p v-if="listError" class="sheet" role="alert">{{ listError }} <button class="btn" @click="reload()">再読み込み</button></p>
-        <div v-else-if="!loading && !rows.length" class="sheet" role="status">
+        <div v-else-if="!loading && !rows.length" ref="emptyNotice" tabindex="-1" class="sheet" role="status">
           <p>{{ empty }}</p>
           <RouterLink v-if="!total" class="btn mt-3" to="/recipes/new">レシピを登録</RouterLink>
         </div>
@@ -263,8 +307,8 @@ async function checkDeletion() {
           <template #favorite>
             <FavoriteButton :value="detail" :name="detail.product.name" :pending="starring || !!state.checkFavorite || deleting" @click="toggle(detail)" />
           </template>
-          <DeleteRecipe :recipe="detail" :pending="deleting || starring || !!state.checkDeletion && !needsRefresh" :failure="deleteError"
-            :refresh="needsRefresh" @confirm="remove" @reload="checkDeletion" />
+          <DeleteRecipe :recipe="detail" :pending="deleting || starring || !!state.checkDeletion && !deleteReason" :failure="deleteError"
+            :refresh="!!deleteReason" @confirm="remove" @reload="checkDeletion" @dismiss="dismissDeletion" />
         </RecipeDetail>
       </section>
     </div>

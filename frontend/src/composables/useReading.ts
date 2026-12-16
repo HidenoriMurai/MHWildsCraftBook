@@ -33,6 +33,7 @@ export function useReading<Row, Detail>(shelf: Shelf<Row, Detail>) {
   const removed = ref(false)
   const loading = ref(true)
   const list = useTemplateRef<HTMLElement>('list')
+  const emptyNotice = useTemplateRef<HTMLElement>('emptyNotice')
   const heading = useTemplateRef<HTMLElement>('heading')
   const requested = computed(() => route.params.id === undefined ? undefined : Number(route.params.id))
   const explicitId = computed(() => requested.value ?? shelf.editing?.())
@@ -56,7 +57,7 @@ export function useReading<Row, Detail>(shelf: Shelf<Row, Detail>) {
     if (wide.value) list.value.scrollTop = cursor.listTop
     else if (!typing) window.scrollTo(0, cursor.listTop)
     if (focus && !typing) {
-      const target = row ?? heading.value
+      const target = row ?? emptyNotice.value ?? heading.value
       target?.focus({ preventScroll: true })
       target?.scrollIntoView({ block: 'nearest' })
     }
@@ -131,10 +132,9 @@ export function useReading<Row, Detail>(shelf: Shelf<Row, Detail>) {
       }
     }
   }
-  async function reload(focus = false) {
+  async function reload(focus = false, id = explicitId.value) {
     const token = ++order
     ++detailOrder
-    const id = explicitId.value
     listError.value = detailError.value = ''
     removed.value = false
     loading.value = true

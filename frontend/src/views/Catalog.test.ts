@@ -33,11 +33,12 @@ async function render(path = '/') {
     { itemId: 7, name: '薬草', itemVersion: 1, usedByCount: 1, recipes: [], sources: [] },
   ]
   api.categories = vi.fn().mockResolvedValue([{ categoryId: 1, name: '回復' }])
-  api.list = vi.fn(async (f: Filters = {}) => ({
+  const list = async (f: Filters = {}) => ({
     totalCount: rows.length, favoriteCount: rows.filter(r => r.favorite).length,
     items: rows.filter(r => r.name.includes(f.q?.trim() ?? '') && (!f.favoritesOnly || r.favorite) &&
       (!f.materialId || r.recipeId === (f.materialId === 7 ? 1 : 2))).map(r => ({ ...r })),
-  }))
+  })
+  api.list = vi.fn(list)
   api.detail = vi.fn(async (id: number) => ({
     ...rows[id - 1], product: { name: rows[id - 1].name, recipeCount: 1, categoryId: 1,
       itemId: id + 1, itemVersion: 1, isMaterial: id === 1, description: null }, outputQuantity: 1, memo: null,
@@ -65,7 +66,15 @@ async function render(path = '/') {
     await w.get(selector).trigger('click')
     await flushPromises()
   }
-  return { w, api, state, items, rows, router, click, mountView, book }
+  function registerAfterNextList() {
+    vi.mocked(api.list).mockClear().mockImplementationOnce(async filters => {
+      const snapshot = await list(filters)
+      rows[0].favorite = true
+      rows[0].recipeVersion++
+      return snapshot
+    })
+  }
+  return { w, api, state, items, rows, router, click, mountView, book, registerAfterNextList }
 }
 
 it('変換中に検索せず、入力確定・候補の選択・解除とタブの条件を分ける', async () => {
@@ -162,6 +171,147 @@ it.each(['SAVE_OUTCOME_UNKNOWN', 'VERSION_CONFLICT'])('星の%s後は再送せ�
   await click('[role=alert] button')
   expect(api.favorite).toHaveBeenCalledOnce()
   expect(w.findAll('.star[aria-pressed=true]')).toHaveLength(2)
+})
+
+it.each(['.entry + .star', '.detail .star'])('最後の星を外すと詳細が消え、空の案内にフォーカスが移る（%s）', async selector => {
+  const { w, rows, click } = await render()
+  rows[0].favorite = true
+  await click('fieldset [aria-pressed=false]')
+  w.get<HTMLButtonElement>(selector).element.focus()
+  await click(selector)
+  expect(w.find('article').exists()).toBe(false)
+  expect(w.find('.entry').exists()).toBe(false)
+  expect(document.activeElement?.getAttribute('role')).toBe('status')
+  expect(document.activeElement?.textContent).toContain('お気に入りがありません')
+})
+
+it('星の結果が不明で元の版が返っても再確認でき、反映後は一覧と詳細を更新する', async () => {
+  const { w, api, rows, click } = await render()
+  api.favorite = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await click('.detail .star')
+  await click('[role=alert] button')
+  expect(w.get('[role=alert]').text()).toContain('最新の星を確認')
+  expect(w.get('.entry + .star').attributes('disabled')).toBeDefined()
+  rows[0].favorite = true
+  rows[0].recipeVersion++
+  await click('[role=alert] button')
+  expect(api.favorite).toHaveBeenCalledOnce()
+  expect(w.findAll('.star[aria-pressed=true]:enabled')).toHaveLength(2)
+  expect(w.find('[role=alert]').exists()).toBe(false)
+})
+
+it('星の再照会中に一覧の取得後に変更が反映されても一覧と詳細の状態を揃える', async () => {
+  const { w, api, click, registerAfterNextList } = await render()
+  api.favorite = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await click('.detail .star')
+  registerAfterNextList()
+  await click('[role=alert] button')
+  expect(w.findAll('.star[aria-pressed=true]')).toHaveLength(2)
+  expect(w.get('fieldset [aria-pressed=false]').text()).toContain('(1)')
+  expect(api.favorite).toHaveBeenCalledOnce()
+})
+
+it.each(['', 'グレート'])('マイリストにないレシピの登録が再照会中に確定したら一覧と件数を更新する（検索語「%s」）', async q => {
+  const { w, api, router, click, registerAfterNextList } = await render()
+  await click('fieldset [aria-pressed=false]')
+  await w.get('#book-search').setValue(q)
+  await router.push('/recipes/1')
+  await flushPromises()
+  expect(w.text()).toContain('お気に入りがありません')
+  api.favorite = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await click('.detail .star')
+  vi.mocked(api.list).mockClear()
+  await click('[role=alert] button')
+  expect(api.list).toHaveBeenCalledOnce()
+  expect(w.get('[role=alert]').text()).toContain('星はまだ変わっていません')
+
+  registerAfterNextList()
+  await click('[role=alert] button')
+  expect(api.favorite).toHaveBeenCalledOnce()
+  expect(router.currentRoute.value.path).toBe('/recipes/1')
+  expect(w.find('[role=alert]').exists()).toBe(false)
+  expect(w.get('.detail .star').attributes('aria-pressed')).toBe('true')
+  expect(w.get('fieldset [aria-pressed=true]').text()).toContain('(1)')
+  expect(w.get<HTMLInputElement>('#book-search').element.value).toBe(q)
+  if (q) {
+    expect(w.text()).toContain('条件に合うレシピがありません')
+  } else {
+    expect(w.get('.entry[aria-current=true] + .star').attributes('aria-pressed')).toBe('true')
+  }
+  expect(api.list).toHaveBeenCalledTimes(2)
+})
+
+it('削除の結果が不明で元の版が返っても再確認でき、対象が消えたら一覧を取り直す', async () => {
+  const { w, api, click, rows, router } = await render('/recipes/2')
+  api.remove = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await click('article .delete-recipe')
+  await click('dialog .remove')
+  await click('dialog button:last-child')
+  expect(w.get('main > [role=alert]').text()).toContain('最新の状態を確認')
+  expect(w.get('.delete-recipe').attributes('disabled')).toBeDefined()
+  vi.mocked(api.detail).mockRejectedValueOnce(new Error('通信中断'))
+  await click('main > [role=alert] button')
+  expect(w.text()).toContain('通信に失敗しました')
+  expect(w.get('main > [role=alert]').text()).toContain('最新の状態を確認')
+  expect(w.get('main > [role=alert]').text()).not.toContain('現在も登録されています')
+  rows.pop()
+  vi.mocked(api.detail).mockRejectedValueOnce(new ApiError('NOT_FOUND', '対象なし'))
+  await click('main > [role=alert] button')
+  expect(api.remove).toHaveBeenCalledOnce()
+  expect(router.currentRoute.value.path).toBe('/')
+  expect(w.text()).toContain('No. 002 は削除されています')
+  expect(w.findAll('.entry')).toHaveLength(1)
+})
+
+it('削除結果の確認を手動で終えても、改めて確定するまで再送しない', async () => {
+  const { w, api, click } = await render('/recipes/2')
+  api.remove = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await click('article .delete-recipe')
+  await click('dialog .remove')
+  await click('dialog button:last-child')
+  await click('main > [role=alert] button:last-child')
+  expect(w.find('dialog[open]').exists()).toBe(false)
+  await click('article .delete-recipe')
+  expect(w.get('dialog[open] .remove').text()).toBe('削除する')
+  expect(api.remove).toHaveBeenCalledOnce()
+})
+
+it.each([false, true])('削除競合では対象の詳細を取り直し、影響を改めて確認する（広い画面 %s）', async wide => {
+  vi.stubGlobal('matchMedia', () => ({ matches: wide, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  const { w, api, click, router, rows } = await render('/recipes/2')
+  api.remove = vi.fn().mockRejectedValueOnce(new ApiError('VERSION_CONFLICT', '競合'))
+  await click('article .delete-recipe')
+  expect(w.get('dialog').text()).toContain('最後の作り方')
+  const updated = await api.detail(2)
+  updated.product.recipeCount = 2
+  updated.product.itemVersion++
+  updated.product.name = rows[1].name = '変更後の完成品'
+  vi.mocked(api.detail).mockClear().mockResolvedValue(updated)
+  await click('dialog .remove')
+  expect(w.find('dialog .remove').exists()).toBe(false)
+  await click('dialog button:last-child')
+  expect(api.detail).toHaveBeenCalledWith(2)
+  expect(router.currentRoute.value.path).toBe('/recipes/2')
+  expect(w.get('article h2').text()).toContain('変更後の完成品')
+  expect(w.find('dialog[open]').exists()).toBe(false)
+  await click('article .delete-recipe')
+  expect(w.get('dialog[open]').text()).not.toContain('最後の作り方')
+  expect(api.remove).toHaveBeenCalledOnce()
+  await click('dialog .remove')
+  expect(api.remove).toHaveBeenLastCalledWith(updated)
+})
+
+it('削除要求が404のときは削除済みと案内し、更新した一覧に戻る', async () => {
+  const { w, api, click, rows, router } = await render('/recipes/2')
+  api.remove = vi.fn().mockRejectedValue(new ApiError('NOT_FOUND', '指定した対象が見つかりません。'))
+  await click('article .delete-recipe')
+  rows.pop()
+  await click('dialog .remove')
+  expect(w.get('dialog [role=alert]').text()).toContain('削除されました')
+  await click('dialog button:last-child')
+  expect(router.currentRoute.value.path).toBe('/')
+  expect(w.findAll('.entry')).toHaveLength(1)
+  expect(api.remove).toHaveBeenCalledOnce()
 })
 
 it('002→回復薬→検索対象外の001→薬草から1段ずつ元の検索結果まで戻る', async () => {

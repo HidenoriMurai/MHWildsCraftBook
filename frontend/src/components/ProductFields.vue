@@ -28,7 +28,7 @@ function switchTo(mode: Draft['mode']) {
       <template v-if="original.recipeCount === 1">最後の作り方のため、元のカテゴリと効果・説明は消えます。{{ original.isMaterial ? '素材名と入手先は残ります。' : '' }}</template>
     </p>
     <ItemChoice v-if="choosing(draft)" label="完成品名" :items="items" :value="product" :error="errors.product"
-      @change="(name, item) => chooseProduct(draft, name, item)" />
+      @change="(name, item) => { chooseProduct(draft, name, item); delete errors.product }" />
     <div v-else>
       <label>完成品名 <small>必須</small>
         <input v-model="product.name" required :readonly="draft.mode !== 'rename'" :aria-invalid="!!errors.product" />
