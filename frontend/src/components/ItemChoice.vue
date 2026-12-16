@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import type { Item } from '../api/recipes'
-import type { Selection } from '../composables/recipeDraft'
+import { sameVersion, type Selection } from '../composables/recipeDraft'
 
 const props = defineProps<{ label: string; items: Item[]; value: Selection; material?: boolean; error?: string }>()
 const emit = defineEmits<{ change: [name: string, picked?: Item, added?: boolean] }>()
 const id = useId()
 const open = ref(false)
 const active = ref(-1)
+const current = computed(() => props.value.picked && props.items.find(i => i.itemId === props.value.picked?.itemId))
 const matches = computed(() => props.items.filter(i => i.name.includes(props.value.name.trim())))
 const canAdd = computed(() => props.material && props.value.name.trim() && !props.value.added &&
   !matches.value.some(i => i.name === props.value.name.trim()))
@@ -61,6 +62,15 @@ function enter(e: KeyboardEvent) {
       </ul>
     </div>
     <p v-if="value.added" class="badge mt-1">新規</p>
+    <div v-if="value.picked && !sameVersion(value.picked, current)" class="notice mt-2" role="status">
+      <template v-if="current">
+        <p v-if="value.picked.name !== current.name">選択時「{{ value.picked.name }}」　現在「{{ current.name }}」</p>
+        <p v-else>「{{ current.name }}」の情報が更新されました。</p>
+        <button type="button" class="btn mt-2" :aria-label="label + ' で「' + current.name + '」を選び直す'"
+          @click="emit('change', current.name, current)">選び直す</button>
+      </template>
+      <p v-else>「{{ value.picked.name }}」は候補にありません。選び直してください。</p>
+    </div>
     <p v-if="error" :id="id + '-error'" class="problem">{{ error }}</p>
   </div>
 </template>

@@ -2,7 +2,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ApiError, detailPath, numberLabel, reason, type Category, type Detail, type Item } from '../api/recipes'
 import { useBook } from './book'
-import { newDraft, payload, productOf, sameVersion, validate, type Errors } from './recipeDraft'
+import { newDraft, payload, sameVersion, validate, type Errors } from './recipeDraft'
 
 export function useRecipeForm() {
   const { state, api } = useBook()
@@ -40,19 +40,21 @@ export function useRecipeForm() {
       if (token !== generation) return
       categories.value = groups
       items.value = candidates
-      let results: Detail[] = []
+      const results: Detail[] = []
       missing.value = false
-      if (d?.uncertain) {
-        const name = productOf(d).name.trim()
-        const { items: rows } = await api.list({ q: key ? '' : name })
-        // A name alone can't prove that the previous request committed.
+      if (d?.uncertain && key === undefined) {
+        const product = candidates.find(item => item.itemId === d.target.picked?.itemId)
+        const name = product?.name ?? d.target.name.trim()
+        const { items: rows } = await api.list({ q: name })
         for (const row of rows) {
           if (token !== generation) return
-          if (key ? row.recipeId === key : row.name === name) results.push(await api.detail(row.recipeId))
+          if (row.name === name) results.push(await api.detail(row.recipeId))
         }
       } else if (key !== undefined) {
+        if (d?.uncertain) await api.list()
+        if (token !== generation) return
         try {
-          results = [await api.detail(key)]
+          results.push(await api.detail(key))
         } catch (err) {
           if (!(err instanceof ApiError && err.code === 'NOT_FOUND')) throw err
         }
@@ -62,9 +64,11 @@ export function useRecipeForm() {
       latest.value = results
       comparing.value = !!d
       if (d) {
-        if (d.uncertain) message.value = '一覧と詳細を再取得しました。入力と照合してください。自動では再送しません。'
-        else if (!message.value) message.value = '入力中の内容を復元しました。最新の内容を確認してください。'
-        d.uncertain = false
+        if (d.uncertain) {
+          // A matching name or an unchanged version cannot rule out a request still in progress.
+          if (missing.value || stale.value) d.uncertain = false
+          message.value = '最新の内容を取得しました。入力と照合してください。自動では再送しません。'
+        } else if (!message.value) message.value = '入力中の内容を復元しました。最新の内容を確認してください。'
       } else if (!missing.value) {
         state.draft = newDraft(results[0])
       }
@@ -110,6 +114,7 @@ export function useRecipeForm() {
       return
     }
     const token = generation
+    comparing.value = false
     saving.value = d.uncertain = true
     try {
       const result = await api.save(id.value, input)

@@ -15,6 +15,11 @@ interface Step extends Cursor {
   label: string
   top: number
 }
+interface PendingChange {
+  id: number
+  recipeVersion: number
+  unchanged?: boolean
+}
 interface Reading extends Cursor {
   draft?: Draft
   materialDraft?: MaterialDraft
@@ -25,8 +30,8 @@ interface Reading extends Cursor {
   returning?: Step
   notice: string
   saved?: number
-  checkDeletion?: number
-  checkFavorite?: { id: number; desired: boolean }
+  checkDeletion?: PendingChange & { productVersion: number }
+  checkFavorite?: PendingChange & { desired: boolean }
 }
 
 function initial(): Reading {

@@ -95,6 +95,21 @@ it('削除時に競合したら再取得まで確定させない', async () => {
   expect(book.api.remove).toHaveBeenCalledOnce()
 })
 
+it('削除結果が分からないままダイアログを閉じても再確認の案内を残す', async () => {
+  const { wrapper, book, resolve, fixture } = await render()
+  resolve({ ...fixture, recipeId: 1, recipeVersion: 1, product: { ...fixture.product, itemVersion: 1 } })
+  await flushPromises()
+  book.api.remove = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await wrapper.get('article .delete-recipe').trigger('click')
+  await wrapper.get('dialog .remove').trigger('click')
+  await flushPromises()
+  await wrapper.get('dialog [autofocus]').trigger('click')
+  expect(wrapper.get('main > [role=alert]').text()).toContain('最新の状態を確認')
+  expect(document.activeElement).toBe(wrapper.get('main > [role=alert] button').element)
+  expect(wrapper.get('article .delete-recipe').attributes('disabled')).toBeDefined()
+  expect(book.api.remove).toHaveBeenCalledOnce()
+})
+
 it('1024pxで一覧の表示を切り替えても選んだ番号を維持する', async () => {
   const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
   const match = vi.fn(() => media)
