@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { ApiError, detailPath, materialPath, numberLabel, reason, type Category, type Favorite } from '../api/recipes'
-import { useBook } from '../composables/book'
+import { useBook, type PendingChange } from '../composables/book'
 import { useReading } from '../composables/useReading'
 import ItemIcon from '../components/ItemIcon.vue'
 import DeleteRecipe from '../components/DeleteRecipe.vue'
@@ -113,13 +113,15 @@ async function toggle(row: Favorite) {
 
 // A check can outlive the selected row. Only refresh the open detail in place
 // when it is the one we need to compare.
-async function latestRecipe(id: number) {
+async function latestRecipe({ id, recipeVersion }: PendingChange) {
   if (showDetail.value && target.value === id) {
     await reload(false, id)
-    // The write may finish between the list and detail reads. Refresh the
-    // counts and filtered rows once if they describe an older recipe.
-    const row = rows.value.find(r => r.recipeId === id)
-    if (row && detail.value?.recipeId === id && row.recipeVersion < detail.value.recipeVersion) await reload(false, id)
+    // A write can finish between reads. If filters hid the row, compare
+    // with the pre-write version so the count and membership catch up too.
+    const listedVersion = rows.value.find(r => r.recipeId === id)?.recipeVersion
+    if (detail.value?.recipeId === id && (listedVersion ?? recipeVersion) < detail.value.recipeVersion) {
+      await reload(false, id)
+    }
     if (removed.value) return null
     return detail.value?.recipeId === id ? detail.value : undefined
   }
@@ -140,7 +142,7 @@ async function checkFavorite() {
   check.unchanged = false
   starError.value = ''
   try {
-    const current = await latestRecipe(check.id)
+    const current = await latestRecipe(check)
     if (state.checkFavorite !== check || current === undefined) return
     if (current && current.favorite !== check.desired && current.recipeVersion === check.recipeVersion) {
       check.unchanged = true
@@ -203,7 +205,7 @@ async function checkDeletion() {
   deleting.value = true
   check.unchanged = false
   try {
-    const current = await latestRecipe(check.id)
+    const current = await latestRecipe(check)
     if (state.checkDeletion !== check || current === undefined) return
     if (current && current.recipeVersion === check.recipeVersion && current.product.itemVersion === check.productVersion) {
       check.unchanged = true

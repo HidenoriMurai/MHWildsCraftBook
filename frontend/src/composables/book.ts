@@ -15,7 +15,7 @@ interface Step extends Cursor {
   label: string
   top: number
 }
-interface PendingChange {
+export interface PendingChange {
   id: number
   recipeVersion: number
   unchanged?: boolean

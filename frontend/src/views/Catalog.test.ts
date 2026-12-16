@@ -33,11 +33,12 @@ async function render(path = '/') {
     { itemId: 7, name: '薬草', itemVersion: 1, usedByCount: 1, recipes: [], sources: [] },
   ]
   api.categories = vi.fn().mockResolvedValue([{ categoryId: 1, name: '回復' }])
-  api.list = vi.fn(async (f: Filters = {}) => ({
+  const list = async (f: Filters = {}) => ({
     totalCount: rows.length, favoriteCount: rows.filter(r => r.favorite).length,
     items: rows.filter(r => r.name.includes(f.q?.trim() ?? '') && (!f.favoritesOnly || r.favorite) &&
       (!f.materialId || r.recipeId === (f.materialId === 7 ? 1 : 2))).map(r => ({ ...r })),
-  }))
+  })
+  api.list = vi.fn(list)
   api.detail = vi.fn(async (id: number) => ({
     ...rows[id - 1], product: { name: rows[id - 1].name, recipeCount: 1, categoryId: 1,
       itemId: id + 1, itemVersion: 1, isMaterial: id === 1, description: null }, outputQuantity: 1, memo: null,
@@ -65,7 +66,15 @@ async function render(path = '/') {
     await w.get(selector).trigger('click')
     await flushPromises()
   }
-  return { w, api, state, items, rows, router, click, mountView, book }
+  function registerAfterNextList() {
+    vi.mocked(api.list).mockClear().mockImplementationOnce(async filters => {
+      const snapshot = await list(filters)
+      rows[0].favorite = true
+      rows[0].recipeVersion++
+      return snapshot
+    })
+  }
+  return { w, api, state, items, rows, router, click, mountView, book, registerAfterNextList }
 }
 
 it('変換中に検索せず、入力確定・候補の選択・解除とタブの条件を分ける', async () => {
@@ -192,20 +201,44 @@ it('星の結果が不明で元の版が返っても再確認でき、反映後�
 })
 
 it('星の再照会中に一覧の取得後に変更が反映されても一覧と詳細の状態を揃える', async () => {
-  const { w, api, rows, click } = await render()
+  const { w, api, click, registerAfterNextList } = await render()
   api.favorite = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
   await click('.detail .star')
-  const list = api.list
-  api.list = vi.fn(async filters => {
-    const snapshot = await list(filters)
-    rows[0].favorite = true
-    rows[0].recipeVersion = 2
-    return snapshot
-  })
+  registerAfterNextList()
   await click('[role=alert] button')
   expect(w.findAll('.star[aria-pressed=true]')).toHaveLength(2)
   expect(w.get('fieldset [aria-pressed=false]').text()).toContain('(1)')
   expect(api.favorite).toHaveBeenCalledOnce()
+})
+
+it.each(['', 'グレート'])('マイリストにないレシピの登録が再照会中に確定したら一覧と件数を更新する（検索語「%s」）', async q => {
+  const { w, api, router, click, registerAfterNextList } = await render()
+  await click('fieldset [aria-pressed=false]')
+  await w.get('#book-search').setValue(q)
+  await router.push('/recipes/1')
+  await flushPromises()
+  expect(w.text()).toContain('お気に入りがありません')
+  api.favorite = vi.fn().mockRejectedValue(new ApiError('SAVE_OUTCOME_UNKNOWN', '結果不明'))
+  await click('.detail .star')
+  vi.mocked(api.list).mockClear()
+  await click('[role=alert] button')
+  expect(api.list).toHaveBeenCalledOnce()
+  expect(w.get('[role=alert]').text()).toContain('星はまだ変わっていません')
+
+  registerAfterNextList()
+  await click('[role=alert] button')
+  expect(api.favorite).toHaveBeenCalledOnce()
+  expect(router.currentRoute.value.path).toBe('/recipes/1')
+  expect(w.find('[role=alert]').exists()).toBe(false)
+  expect(w.get('.detail .star').attributes('aria-pressed')).toBe('true')
+  expect(w.get('fieldset [aria-pressed=true]').text()).toContain('(1)')
+  expect(w.get<HTMLInputElement>('#book-search').element.value).toBe(q)
+  if (q) {
+    expect(w.text()).toContain('条件に合うレシピがありません')
+  } else {
+    expect(w.get('.entry[aria-current=true] + .star').attributes('aria-pressed')).toBe('true')
+  }
+  expect(api.list).toHaveBeenCalledTimes(2)
 })
 
 it('削除の結果が不明で元の版が返っても再確認でき、対象が消えたら一覧を取り直す', async () => {
