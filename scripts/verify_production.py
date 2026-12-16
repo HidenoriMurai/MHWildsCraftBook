@@ -49,14 +49,17 @@ def config(directory):
     }
     for role in ("api", "account", "migrate"):
         password = f"/run/mhw-{role}/{role}_password"
-        service = {"image": nginx, "volumes": [f"{directory}/app:/opt/mhw:ro",
+        # Buildx creates its local export root with mode 0700. Mount the actual
+        # artifacts directly, so Linux workers need no access to that private parent.
+        service = {"image": nginx, "volumes": [f"{directory}/app/bin/{role}:/opt/mhw/bin/{role}:ro",
                                                f"{directory}/db.crt:/etc/mhw/rds-ca.pem:ro",
                                                f"{directory}/{role}:{password}:ro"],
                    "environment": dict(db, DB_USER="mhw_demo_" + role, DB_PASSWORD_FILE=password)}
         if role == "api":
             service["environment"].update(APP_ORIGIN=ORIGIN, PUBLIC_IPV4=IP, LOGIN_FAILURE_LIMIT="5",
                                           LOGIN_WINDOW_MINUTES="10", LOGIN_BLOCK_MINUTES="5")
-            service["volumes"].extend([f"{RUNTIME}/https.conf:/etc/nginx/conf.d/default.conf:ro",
+            service["volumes"].extend([f"{directory}/app/public:/opt/mhw/public:ro",
+                                       f"{RUNTIME}/https.conf:/etc/nginx/conf.d/default.conf:ro",
                                        f"{directory}/web.crt:/etc/mhw/fullchain.pem:ro",
                                        f"{directory}/web.key:/etc/mhw/privkey.pem:ro"])
             services["nginx"] = service
@@ -122,13 +125,17 @@ def verify(trial, users):
     trial.compose("run", "-T", "--rm", "--no-deps", "account", "create",
                   label="試験アカウント作成", data=json.dumps(owner).encode())
     trial.compose("exec", "-T", "nginx", "nginx", "-t", label="Nginx設定確認")
+    trial.compose("exec", "-T", "--user", "nginx", "nginx", "sh", "-c", "test -r /opt/mhw/public/index.html",
+                  label="NginxワーカーによるVue配信ファイルの読み取り")
     trial.compose("exec", "-T", "-d", "nginx", "/opt/mhw/bin/api", label="API起動")
     ready(lambda: trial.compose("exec", "-T", "nginx", "/opt/mhw/bin/api", "check", label="API確認"))
     first, second = TestClient(trial), TestClient(trial)
     page = dict(ca=first.ca, method="GET", path="/", headers={}, body="")
     result = json.loads(trial.compose("exec", "-T", "frontend", "node", "-e", CLIENT,
                                       data=json.dumps(page).encode(), label="Vue配信確認"))
-    require(result["status"] == 200 and 'id="app"' in result["data"], "Vueの応答が不正です。")
+    require(result["status"] == 200, f"Vueの初期画面がHTTP {int(result['status'])}を返しました。")
+    require("text/html" in result["headers"].get("content-type", "") and 'id="app"' in result["data"],
+            "Vueの初期画面の形式が不正です。")
     for client in (first, second):
         client.call("POST", "session", 201, owner)
     detail = first.get("recipes/1")
