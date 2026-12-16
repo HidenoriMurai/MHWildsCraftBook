@@ -94,3 +94,24 @@ jobs:
           docker build --progress=plain -t mhw-recipe-browser:local e2e
       - name: 端末間の共有・競合・通信復帰と既存機能を検査
         run: python3 -B -u scripts/verify_stage7.py
+
+  infrastructure:
+    name: 公開用ビルド・HTTPS・自動解放・Terraform
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 自動解放と環境定義をモックで確認
+        run: |
+          python3 -I -B -S ci/test_release_ip.py -v
+          python3 -I -B -S ci/test_demo.py -v
+          python3 -B scripts/verify_infra.py
+      - name: Linux ARM64と配信ファイルの生成・照合
+        run: |
+          python3 -B scripts/package_demo.py
+          cd "out/$GITHUB_SHA"
+          sha256sum -c SHA256SUMS
+      - name: 外部非公開のMySQL・HTTPSで公開設定を確認
+        run: python3 -B -u scripts/verify_production.py

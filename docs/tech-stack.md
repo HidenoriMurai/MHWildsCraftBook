@@ -136,9 +136,14 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 | EC2・EBS | NginxとGoのAPIを実行するサーバーと暗号化ディスク |
 | Elastic IP | 実演期間中に使う固定パブリックIPアドレス |
 | RDS | MySQLの実行環境 |
-| IAM Role | EC2の実行権限と対象を限定した停止予約の実行権限 |
-| EventBridge Scheduler | EC2とRDSそれぞれに対する一度限りの停止予約 |
+| IAM Role | EC2、通知・停止・関数呼び出しの各予約、IP返却の権限を分離 |
+| EventBridge Scheduler | 終了予告、EC2とRDSの停止、承認済みIPの返却を一度ずつ予約 |
+| Lambda・CloudWatch | Python 3.13のARM64関数で停止確認とIP返却。スケジュールと関数の失敗を監視 |
+| AWS Budgets・SNS | 月12ドルの実績通知、期限予告・異常通知。メール購読は本人が別途確認 |
+| Secrets Manager | RDS管理のマスターとAPI・移行・アカウント管理用の3件。用途別に実行時に取得 |
 | S3 | 実演環境と分けて管理するTerraformの状態ファイル（State）の保存先と、別の一時配布用バケット |
+
+[検証用コンテナ](../scripts/verify_infra.py)はTerraform 1.17.3のイメージをダイジェストで固定する。共通と実演の各ルートでAWS Provider 6.75.0を固定し、Linux ARM64とAMD64のロックファイルを照合する。GoとVueの[配布物](operations/aws-demo.md)には同じコミットを使う。EC2でのAPI起動前にPython 3とAWS CLI v2を使う。
 
 Stateは非公開のS3バケットに保存し、暗号化とバージョニングを有効にする。同時更新を防ぐため、[S3バックエンドのネイティブロック](https://developer.hashicorp.com/terraform/language/backend/s3)を使う。
 

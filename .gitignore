@@ -46,6 +46,20 @@ docs/workLog/*
 !docs/workLog/README.md
 !docs/workLog/release-history.md
 
+# Terraform local working files (keep .terraform.lock.hcl)
+.terraform/
+*.tfstate*
+*.tfvars*
+*.tfplan*
+*.tfbackend
+.terraformrc
+terraform.rc
+crash*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
 # Caches and temporary files
 .cache/
 .tmp/

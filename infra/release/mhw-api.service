@@ -1,0 +1,24 @@
+[Unit]
+Description=CraftBook API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mhw-api
+Group=mhw-api
+RuntimeDirectory=mhw-api
+RuntimeDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/etc/mhw/api.env
+ExecStartPre=/usr/bin/python3 -I -B /opt/mhw/runtime/fetch_api.py
+ExecStart=/opt/mhw/bin/api
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

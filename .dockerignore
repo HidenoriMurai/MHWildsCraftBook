@@ -17,3 +17,11 @@
 **/coverage
 **/*.log
 docs/workLog
+.tmp
+**/.terraform
+**/*.tfstate*
+**/*.tfvars*
+**/*.tfplan*
+**/*.tfbackend
+**/out
+**/build

@@ -17,6 +17,13 @@ RUN test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go buil
 FROM base AS build
 RUN go build -trimpath -o /out/ ./cmd/api ./cmd/migrate ./cmd/account
 
+FROM base AS release-build
+ARG RELEASE_ARCH=arm64
+RUN GOOS=linux GOARCH=$RELEASE_ARCH go build -trimpath -buildvcs=false -o /out/ ./cmd/api ./cmd/migrate ./cmd/account
+
+FROM scratch AS release
+COPY --from=release-build /out/ /bin/
+
 FROM scratch AS account
 COPY --from=build /out/account /account
 ENTRYPOINT ["/account"]

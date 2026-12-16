@@ -34,7 +34,7 @@ func run(args []string) error {
 	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF || input.LoginID == "" {
 		return errors.New("入力が不正です")
 	}
-	cfg, err := config.Load("migrate")
+	cfg, err := config.Load("account")
 	if err != nil {
 		return err
 	}
