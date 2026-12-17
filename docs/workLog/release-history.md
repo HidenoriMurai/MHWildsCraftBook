@@ -14,4 +14,4 @@
 
 | Version | Artifact / Build | Commit | Release Date | Status | Added / Changed Features | Security / Privacy / Permissions | Data / External Services | Quality Gates | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TBD | TBD | TBD | TBD | Preparing | TBD | TBD | TBD | TBD | TBD |
+| 初版・実演 | Linux ARM64・Vue | `dd10d3c` | 2026-12-17 | Testing | 8-6〜8-9の時間限定実演 | HTTPSのみ、DB非公開 | AWS東京、復旧訓練は別State | PT全200回、隔離切り戻し、時点指定復旧と別接続からの再取得に合格 | [確認表](../operations/release-checklist.md)・[Issue #46](https://github.com/HidenoriMurai/MHWildsCraftBook/issues/46)。訓練用State復旧・訓練用DB撤去済み。外部からログイン画面と匿名APIを確認。15時35分時点で監視中、実機は検証保留 |

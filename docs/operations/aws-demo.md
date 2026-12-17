@@ -15,7 +15,7 @@ python3 -B scripts/estimate_demo.py
 python3 -B scripts/package_demo.py
 ```
 
-- [Terraform検証](../../scripts/verify_infra.py)は[共通](../../infra/terraform/shared/main.tf)と[実演](../../infra/terraform/demo/inputs.tf)の定義、ロックファイル、モックテストだけを一時ディレクトリに複製する。Lambdaのzipを固定日時で作る。`fmt -check -recursive`、`init -backend=false -lockfile=readonly`、`validate`、`test` の順に実行する。イメージと署名済みProviderの取得以外はネットワークを切る。実際のStateやAWS設定をマウントしない。
+- [Terraform検証](../../scripts/verify_infra.py)は[共通](../../infra/terraform/shared/main.tf)・[実演](../../infra/terraform/demo/inputs.tf)・復旧訓練（`infra/terraform/recovery`）の定義、ロックファイル、モックテストだけを一時ディレクトリに複製する。Lambdaのzipを固定日時で作る。`fmt -check -recursive`、`init -backend=false -lockfile=readonly`、`validate`、`test` の順に実行する。イメージと署名済みProviderの取得以外はネットワークを切る。実際のStateやAWS設定をマウントしない。
 - [公開設定の隔離試験](../../scripts/verify_production.py)はDockerホストに合わせてGoをビルドする。ダミーの接続先、試験証明書、ランダムなパスワードと別々のDB権限を使い、ホストにポートを公開しない。試験ごとに新しい内部ネットワークと一時DBを使い、終了時にそのプロジェクトだけを片付ける。
 - [配布物生成](../../scripts/package_demo.py)は開始時のHEADを固定する。未コミットの変更は入らない。`out/<commit>/` にLinux ARM64の `bin/api`、`bin/migrate`、`bin/account`、`public/`、`runtime/`、`COMMIT`、`SHA256SUMS` が揃う。実行形式と実行ビットを検査し、同じ出力先には重ねない。表示されたマニフェストのSHA-256と対象コミットを配布物とは別に記録する。Macでは出力先で `shasum -a 256 -c SHA256SUMS` を実行する。
 
@@ -76,7 +76,7 @@ terraform {
 
 1. `out/<commit>` の内容だけを実行ビットを保持するアーカイブにする。対象の一時S3の `release/` 配下に置き、EC2で承認したオブジェクトだけを取得する。専用の新しい配置先で、手元の `SHA256SUMS` のダイジェスト、`sha256sum -c SHA256SUMS`、`COMMIT`、実行ビットを照合する。配置先は `/opt/mhw`。EC2からStateを読ませない。配布用S3のオブジェクトは撤去確認に含める。
 2. [RDSの信頼済みCA](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)を `/etc/mhw/rds-ca.pem` に配置する。RDS管理のマスター情報は本人の一時的なDB管理に限定する。空の `mhw_demo`、`utf8mb4_0900_bin`、TLS必須を確認する。Secrets Managerで `mhw-<demo_id>/{api,migrate,account}` に各々独立したランダム32バイトを小文字16進64桁の文字列として設定し、対応する同名の用途別DB利用者を `REQUIRE SSL` で作成する。入力は保護された経路で渡し、コマンド引数・環境変数・SQL履歴・セッション記録に値を残さない。
-3. `runtime/migrate.sql` をDB管理者が適用してから、移行用に `bin/migrate up` を一度実行する。版2、9表、[初期データ](../initial-data.md#3-初回投入後の照合)を照合する。その後 `runtime/roles.sql` を管理者が適用する。`bin/account create` は `loginId` と `password` のJSONを保護された標準入力から渡す。管理処理ごとに本人の限定権限で該当Secretを取得し、その用途の実行ユーザーだけが読める一時ファイルに渡す。終了時に一時領域と権限の失効を確認する。EC2の通常ロールに管理用Secretの読み取りを追加しない。
+3. `runtime/migrate.sql` をDB管理者が適用してから、移行用に `bin/migrate up` を一度実行する。版2、9表、[初期データ](../initial-data.md#3-初回投入後の照合)を照合する。その後 `runtime/roles.sql` を管理者が適用する。`bin/account create` は `loginId` と `password` のJSONを保護された標準入力から渡す。管理処理ごとに本人の限定権限で該当Secretを取得し、その用途の実行ユーザーだけが読める一時ファイルに渡す。終了時に一時領域と権限の失効を確認する。EC2の通常ロールに管理用Secretの読み取りを追加しない。公開先を案内するときは、本人がログインIDとパスワードを確認できる保管先も本人に伝える。値はチャット、作業記録、Issueに転記しない。
 4. 下表のAPI設定は `/etc/mhw/api.env` に置く。非特権の `mhw-api` 利用者、AWS CLI v2、Python 3と [systemd unit](../../infra/release/mhw-api.service)を用意する。起動前に [取得処理](../../infra/release/fetch_api.py)がインスタンスロールでAPI用Secretだけを取得する。再起動時も取得し直す。`bin/api check` の401判定を確認する。
 5. 証明書取得の承認後だけ `exposure="challenge"` と [検証専用設定](../../infra/release/challenge.conf)を使う。既定サイトを無効にし、`/var/lib/mhw-acme` をwebrootとして[短期IP証明書](../infrastructure.md#4-手動配置とhttps)を取得する。取得後は `closed` に戻す。裏付けのない自己署名証明書で公開しない。
 6. チェーンと鍵を `/etc/mhw/fullchain.pem`、`/etc/mhw/privkey.pem` に置き、[HTTPS設定](../../infra/release/https.conf)をNginxのhttpブロックから読み込む。`nginx -t`、IP SAN、期限、初期表示、APIエラー、ログ、監視、[復旧訓練](recovery.md)を確認する。本人の公開承認後、`exposure="https"` の差分を確認して反映する。公開受信は443番だけ。接続元の家庭用IPは固定しない。外出先の回線でも同じ実演先と証明書を使い、[ST-19と別端末の再取得](release-checklist.md#公開後)を確認する。
@@ -89,6 +89,14 @@ terraform {
 | `DB_USER`、`DB_PASSWORD_FILE` | `mhw_demo_<role>` と `/run/mhw-<role>/<role>_password`。用途は `api`、`migrate`、`account` のいずれか |
 | API専用の `PUBLIC_IPV4`、`APP_ORIGIN` | 今回のElastic IPと、そのIPだけをホストとするHTTPSオリジン。末尾スラッシュなし |
 | API専用の `LOGIN_FAILURE_LIMIT`、`LOGIN_WINDOW_MINUTES`、`LOGIN_BLOCK_MINUTES` | 順に5、10、5。管理ツールには不要 |
+
+### 8-6〜8-9の確認と閉鎖
+
+1. 配置版のチェックサムと試験入力を照合する。Macの隔離環境で `python3 -B -u scripts/verify_stage7.py --performance` を実行し、[性能目標](../quality/test-design.md#主要操作の性能測定)を確認する。負荷試験を実演環境に送らない。
+2. [復旧訓練](recovery.md#4-復旧訓練と記録)と監視の確認結果、対象の版、残り時間、費用を確認表にまとめる。実演の予告・停止2件・返却の4件は訓練用の停止予約と区別する。
+3. 既存の実演用State、開始時刻、返却承認を維持する。非公開の全体計画が差分なしの状態から `exposure="https"` で保存計画を作る。全IPv4からWeb用グループへのTCP 443受信1件だけが追加されることを照合し、公開と閉鎖の対象について承認を受ける。証明書、監視、復旧または時間の条件に未確認があれば公開を保留する。
+4. 承認済みの計画だけを適用し、全体再計画とロック解放を確認する。実演環境外から証明書を検証し、画面と静的ファイルの200、未認証のセッションとレシピの401、未定義APIの404とJSON形式を確認する。未認証で図鑑を表示できないことを確かめる。本人の実機確認は別に判定する。
+5. [監視手順](monitoring.md#1-いつ何を見るか)に従う。終了・異常時はIPの返却前に、同じ設定の `closed` への変更が今回の443受信1件だけを取り除くことを確認する。承認範囲で反映し、外部受信0件と全体再計画の差分なしを確認する。予定外の差分や承認対象の不一致があれば適用せず本人に連絡する。
 
 ## 5. 自動返却と手動撤去
 

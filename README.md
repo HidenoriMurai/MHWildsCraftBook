@@ -10,6 +10,23 @@
 
 素材一覧で名前や入手先を編集すると、使用先すべてに反映されます。新規素材はレシピと一緒に登録します。使用中の素材は削除できません。未使用の素材を削除しても、兼用する完成品と作り方は残ります。
 
+## 操作デモ
+
+「回復薬」を検索し、素材の入手先をたどって、よく使うレシピに星を付けます。最後に、薬草を2個使う別の作り方を操作例として登録します。
+
+<p>
+  <a href="docs/assets/recipe-demo/overview.gif">通しで見る（約31秒）</a> ／
+  <a href="docs/assets/recipe-demo/search.gif">検索・絞り込み</a> ／
+  <a href="docs/assets/recipe-demo/ingredients.gif">作り方と入手先</a> ／
+  <a href="docs/assets/recipe-demo/favorites.gif">マイリスト</a> ／
+  <a href="docs/assets/recipe-demo/new-recipe.gif">レシピ登録</a>
+</p>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/recipe-demo/preview.png">
+  <img src="docs/assets/recipe-demo/overview.gif" alt="完成品名と素材から回復薬グレートを探し、薬草の入手先を確認して星を付け、別の配合をNo.013として保存する操作">
+</picture>
+
 ## ローカルで起動する
 
 Docker DesktopでLinuxコンテナを利用できる状態にし、Python 3.9以上とOpenSSL 3を使ってリポジトリのルートから実行します。
