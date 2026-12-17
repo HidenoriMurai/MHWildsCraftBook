@@ -39,7 +39,7 @@ run "closed" {
       aws_db_instance.db.storage_encrypted && aws_db_instance.db.deletion_protection &&
       aws_db_instance.db.manage_master_user_password && !aws_db_instance.db.multi_az &&
       aws_db_instance.db.engine_version == "9.7.4" && aws_db_instance.db.instance_class == "db.t3.micro" &&
-      aws_instance.web.instance_type == "t4g.micro" && !aws_instance.web.associate_public_ip_address &&
+      aws_instance.web.instance_type == "t4g.micro" &&
       aws_instance.web.root_block_device[0].encrypted && !aws_instance.web.root_block_device[0].delete_on_termination &&
       length(aws_vpc_security_group_ingress_rule.web) == 0 &&
       aws_vpc_security_group_ingress_rule.mysql.referenced_security_group_id == aws_security_group.web.id &&
@@ -49,11 +49,32 @@ run "closed" {
   }
   assert {
     condition = (
+      !aws_subnet.web.map_public_ip_on_launch && !aws_instance.web.associate_public_ip_address &&
+      aws_eip.demo.tags["OwnerInstance"] == aws_instance.web.id &&
+      aws_eip_association.demo.instance_id == aws_instance.web.id &&
+      aws_eip_association.demo.allocation_id == aws_eip.demo.id &&
+      !aws_eip_association.demo.allow_reassociation
+    )
+    error_message = "起動時の自動IP割り当てを無効にし、今回の固定IPだけを対象のEC2に関連付けてください。"
+  }
+  assert {
+    condition = (
+      { for p in aws_db_parameter_group.db.parameter : p.name => [p.value, p.apply_method] } == {
+        require_secure_transport = ["1", "pending-reboot"]
+        character_set_server     = ["utf8mb4", "immediate"]
+        collation_server         = ["utf8mb4_0900_bin", "immediate"]
+      }
+    )
+    error_message = "TLS必須の値と適用方法をMySQL 9.7の既定に合わせ、文字セットと照合順序は即時適用を維持してください。"
+  }
+  assert {
+    condition = (
       length(aws_lambda_function.release) == 0 && length(aws_scheduler_schedule.timer) == 3 &&
       aws_scheduler_schedule.timer["warning"].schedule_expression == "at(2026-12-17T01:30:00)" &&
       alltrue([for name in ["ec2", "rds"] : aws_scheduler_schedule.timer[name].schedule_expression == "at(2026-12-17T02:00:00)"]) &&
       jsondecode(aws_scheduler_schedule.timer["ec2"].target[0].input).InstanceIds[0] == aws_instance.web.id &&
-      jsondecode(aws_scheduler_schedule.timer["rds"].target[0].input).DBInstanceIdentifier == "mhw-abc123" &&
+      aws_scheduler_schedule.timer["rds"].target[0].arn == "arn:aws:scheduler:::aws-sdk:rds:stopDBInstance" &&
+      jsondecode(aws_scheduler_schedule.timer["rds"].target[0].input) == { DbInstanceIdentifier = "mhw-abc123" } &&
       length(aws_cloudwatch_metric_alarm.failure) == 1 &&
       aws_cloudwatch_metric_alarm.failure["scheduler"].metric_name == "InvocationDroppedCount"
     )
@@ -115,7 +136,7 @@ run "approved_closed" {
       aws_scheduler_schedule.timer["ec2"].target[0].arn == "arn:aws:scheduler:::aws-sdk:ec2:stopInstances" &&
       aws_scheduler_schedule.timer["rds"].target[0].arn == "arn:aws:scheduler:::aws-sdk:rds:stopDBInstance" &&
       jsondecode(aws_scheduler_schedule.timer["ec2"].target[0].input).InstanceIds == [aws_instance.web.id] &&
-      jsondecode(aws_scheduler_schedule.timer["rds"].target[0].input).DBInstanceIdentifier == aws_db_instance.db.identifier &&
+      jsondecode(aws_scheduler_schedule.timer["rds"].target[0].input) == { DbInstanceIdentifier = aws_db_instance.db.identifier } &&
       aws_scheduler_schedule.timer["release"].target[0].arn == aws_lambda_function.release[0].arn &&
       aws_lambda_function.release[0].environment[0].variables["INSTANCE_ID"] == aws_instance.web.id &&
       aws_lambda_function.release[0].environment[0].variables["ALLOCATION_ID"] == aws_eip.demo.id
@@ -156,5 +177,31 @@ run "approved" {
       aws_vpc_security_group_ingress_rule.web[0].from_port == 443 && aws_vpc_security_group_ingress_rule.web[0].to_port == 443
     )
     error_message = "Verify release, retries and HTTPS"
+  }
+}
+
+# Use apply-time mocks only when seeding state so computed fields stay stable.
+mock_provider "aws" {
+  alias = "readback"
+}
+
+run "fixed_ip_attached" {
+  command   = apply
+  state_key = "fixed_ip"
+  providers = { aws = aws.readback }
+  module {
+    source = "./tests/fixed_ip"
+  }
+}
+
+run "keep_fixed_ip_on_replan" {
+  command   = plan
+  state_key = "fixed_ip"
+  plan_options {
+    refresh = false
+  }
+  assert {
+    condition     = aws_instance.web.associate_public_ip_address && !aws_subnet.web.map_public_ip_on_launch
+    error_message = "固定IP関連付け後に読み戻した値を維持し、EC2の再作成を防いでください。"
   }
 }

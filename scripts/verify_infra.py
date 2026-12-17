@@ -36,6 +36,9 @@ def check(root):
                 if path.name != "override.tf" and not path.name.endswith("_override.tf"):
                     shutil.copyfile(path, folder / path.name)
         if root.name == "demo":
+            fixture = Path("tests/fixed_ip/main.tf")
+            (folder / fixture.parent).mkdir(parents=True)
+            shutil.copyfile(root / fixture, folder / fixture)
             package(folder)
         print(root.name, flush=True)
         terraform(folder, "fmt", "-check", "-recursive", "-diff")

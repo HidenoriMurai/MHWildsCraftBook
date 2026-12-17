@@ -36,6 +36,12 @@ resource "aws_instance" "web" {
     volume_size           = 20
     delete_on_termination = false
   }
+
+  lifecycle {
+    # EC2 reports a public IP after the separately managed EIP is attached.
+    # Keep auto-assignment off at launch without replacing the instance on refresh.
+    ignore_changes = [associate_public_ip_address]
+  }
 }
 
 resource "aws_eip" "demo" {
@@ -58,8 +64,14 @@ resource "aws_db_subnet_group" "db" {
 resource "aws_db_parameter_group" "db" {
   name   = local.stack
   family = "mysql9.7"
+  # MySQL 9.7 returns pending-reboot for the already enabled engine default.
+  parameter {
+    name         = "require_secure_transport"
+    value        = "1"
+    apply_method = "pending-reboot"
+  }
   dynamic "parameter" {
-    for_each = { require_secure_transport = "1", character_set_server = "utf8mb4", collation_server = "utf8mb4_0900_bin" }
+    for_each = { character_set_server = "utf8mb4", collation_server = "utf8mb4_0900_bin" }
     content {
       name         = parameter.key
       value        = parameter.value

@@ -18,10 +18,11 @@ locals {
       action = "ec2:StopInstances"
       scope  = aws_instance.web.arn
     }
+    # Scheduler's universal target uses Db, while the RDS API uses DB.
     rds = {
       time   = local.deadline
       arn    = "arn:aws:scheduler:::aws-sdk:rds:stopDBInstance"
-      input  = jsonencode({ DBInstanceIdentifier = aws_db_instance.db.identifier })
+      input  = jsonencode({ DbInstanceIdentifier = aws_db_instance.db.identifier })
       action = "rds:StopDBInstance"
       scope  = aws_db_instance.db.arn
     }
