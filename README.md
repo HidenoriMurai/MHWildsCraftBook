@@ -12,19 +12,19 @@
 
 ## 操作デモ
 
-「回復薬」を検索し、素材の入手先をたどって、よく使うレシピに星を付けます。最後に、薬草を2個使う別の作り方を操作例として登録します。
+「回復薬」を検索し、素材の入手先をたどって、よく使うレシピに星を付けます。最後に、新しい完成品「秘薬」と素材「マンドラゴラ」を一緒に登録し、新着順で一覧の先頭に表示されることを確認します。
 
 <p>
-  <a href="docs/assets/recipe-demo/overview.gif">通しで見る（約31秒）</a> ／
+  <a href="docs/assets/recipe-demo/overview.gif">通しで見る（約36秒）</a> ／
   <a href="docs/assets/recipe-demo/search.gif">検索・絞り込み</a> ／
   <a href="docs/assets/recipe-demo/ingredients.gif">作り方と入手先</a> ／
   <a href="docs/assets/recipe-demo/favorites.gif">マイリスト</a> ／
-  <a href="docs/assets/recipe-demo/new-recipe.gif">レシピ登録</a>
+  <a href="docs/assets/recipe-demo/new-recipe.gif">新規レシピの登録</a>
 </p>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/recipe-demo/preview.png">
-  <img src="docs/assets/recipe-demo/overview.gif" alt="完成品名と素材から回復薬グレートを探し、薬草の入手先を確認して星を付け、別の配合をNo.013として保存する操作">
+  <img src="docs/assets/recipe-demo/overview.gif" alt="完成品名と素材から回復薬グレートを探し、薬草の入手先を確認して星を付けた後、新しいレシピ「秘薬」を登録して新着順の先頭にNo.013が表示されるまでの操作">
 </picture>
 
 ## ローカルで起動する
