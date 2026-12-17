@@ -1,12 +1,12 @@
 # MHWildsCraftBook 技術スタック定義書
 
-初版では、**Vue 3とTypeScriptで画面を、GoとGinでREST APIを構築する**。MySQLにデータを保存し、AWSのインフラはTerraformで管理する。
+画面はVue 3とTypeScript、REST APIはGoとGin、保存先はMySQL。AWSの構成はTerraformで管理する。
 
-[要件定義書](requirements.md)にある機能を一人で開発・運用できるよう、実務での利用実績がある技術を選んだ。採用バージョンの基準日は **2026年12月14日** とする。環境構築後にこの組み合わせでビルドと結合テストを行い、AWS上の動作も確認する。
+[初版の要件](requirements.md)を一人で開発・運用できるよう、利用実績のある技術を選んだ。[採用バージョン](#2-採用技術とバージョン)の基準日は2026年12月14日。
 
 ## 1. システム構成
 
-[開発と試験](development-environment.md)はMacのDocker Composeで行う。以下は[課題を実演する間だけのAWS構成](infrastructure.md)である。独自ドメインを取得せず、準備を含めて原則6時間、1回1米ドル・月12米ドル以内を目指す。
+[開発と試験](development-environment.md)はMacのDocker Composeで行う。下図は[AWS実演時の構成](infrastructure.md)。独自ドメインは使わず、準備を含め原則6時間、1回1米ドル・月12米ドル以内を目指す。
 
 ```mermaid
 flowchart TD
@@ -41,9 +41,7 @@ flowchart TD
 
 ### 画面とAPIの連携
 
-Nginxが同一オリジンで画面とAPIのリクエストを受け付ける。実演では固定IPに対応する証明書を使う。ブラウザはNginxが配信する静的ファイルを読み込み、Vueのシングルページアプリケーション（SPA）を実行する。画面とAPIはJSONでデータをやり取りする。
-
-例えば、PCでレシピに星を付けると、VueがAPIに登録を依頼する。Go側でログイン状態と入力を確認し、MySQLに保存する。スマートフォンで一覧を開き直すと、APIから最新のお気に入りを取得できる。
+Nginxが固定IPの証明書でHTTPSを受け、Vueの静的ファイルと同一オリジンのJSON APIを提供する。PCで星を付けると、Goが認証と入力を確認してMySQLに保存する。スマホで一覧を開き直すとその星が表示される。
 
 ### ログインとデータ保護
 

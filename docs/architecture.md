@@ -1,10 +1,8 @@
 # MHWildsCraftBook アーキテクチャ設計書
 
-初版では、PCとスマートフォンから同じ図鑑を開く。Vueが画面と入力中の状態を管理し、GoのAPIが本人確認と保存の可否を判断する。保存先は両端末で共通のMySQLとする。
+PCとスマートフォンから同じ図鑑を開く。Vueが表示と入力を管理し、GoのAPIが本人確認と保存可否を判断する。両端末の保存先は共通のMySQL。
 
-[要件定義書](requirements.md)の21機能を対象に、処理の担当とデータの流れを定める。採用バージョンとAWS構成は[技術スタック定義書](tech-stack.md)、テーブルと制約は[データベース設計書](database.md)を参照する。以下は実装時に採用する設計である。
-
-画面ごとの経路と入出力は[API設計書](api.md)、リクエスト共通の検査と異常時の対応は[共通処理・セキュリティ設計書](common-security.md)に定める。
+[機能要件](requirements.md#2-機能要件) ・ [技術スタック](tech-stack.md) ・ [DBの制約](database.md) ・ [APIの入出力](api.md) ・ [共通処理とエラー対応](common-security.md)
 
 ## 1. 実行単位と依存関係
 
@@ -31,42 +29,20 @@ flowchart TD
 
 ## 2. リポジトリ構成
 
-アプリ、スキーマ変更、インフラの定義を単一リポジトリで管理する。下図は実装時の配置を示す。
+| 場所 | 役割 |
+| --- | --- |
+| [frontend/src](../frontend/src) | `main.ts` が画面遷移を定義し、`App.vue` がログイン状態に応じて表示を切り替える |
+| [views](../frontend/src/views) ・ [components](../frontend/src/components) | 画面の配置と共通部品。星、素材の選択、削除確認など |
+| [composables](../frontend/src/composables) ・ [api](../frontend/src/api) | 検索条件・下書き・保存状態の管理と、型定義・HTTP通信・エラー処理 |
+| [backend/cmd](../backend/cmd) | API起動、本人用アカウントの管理、DB移行の各コマンド |
+| [backend/internal](../backend/internal) | `handler` が受付・セッション確認・CSRF対策、`service` が業務判断、`repository` がSQL実行を担当。`model` は共通データ、`config` は設定の検証 |
+| [migrations](../backend/migrations) | スキーマ変更と初期データ投入 |
+| [Compose構成](development-environment.md#2-ツールと配置) ・ [scripts](../scripts) | 開発・試験環境の分離、初期化、起動、検証、実演用の配布物作成 |
+| [e2e](../e2e) ・ [ci](../ci) ・ [mock](../mock) | Playwrightの試験環境、リポジトリの自動検査、単独で試せる操作モック |
+| [infra/nginx](../infra/nginx) ・ [release](../infra/release) ・ [terraform](../infra/terraform) | 開発・試験用HTTPS、公開用NginxとAPI・DB設定、AWS構成 |
+| [docs](.) | 要件、設計、機能定義、品質・運用手順 |
 
-```text
-MHWildsCraftBook/
-├── frontend/
-│   └── src/
-│       ├── components/    入力欄、星、確認ダイアログなどの共通部品
-│       ├── views/         画面ごとの配置と操作
-│       ├── composables/   検索条件、編集中の値、保存状態の管理
-│       ├── api/           HTTP通信、JSONの変換、共通のエラー処理
-│       ├── router/        画面遷移、ログイン画面への案内
-│       └── types/         API入出力と画面で扱う値の型
-├── backend/
-│   ├── cmd/api/           設定の読み込み、各層の組み立て、APIの起動
-│   ├── cmd/account/       本人用アカウントの管理
-│   ├── internal/
-│   │   ├── handler/       リクエストの受付とHTTP応答
-│   │   ├── service/       業務ルールとトランザクションの範囲
-│   │   ├── repository/    SQL、行の変換、トランザクションの実行
-│   │   ├── model/         レシピ、素材、個数などの共通の業務データ
-│   │   ├── middleware/    セッション確認、CSRF対策などの共通処理
-│   │   └── config/        実行環境ごとの設定の取得と検証
-│   └── migrations/        版を付けたスキーマ変更と初期データ投入
-├── compose.yaml           開発・試験用の共通サービス
-├── compose.dev.yaml       開発データの保持。NginxだけをMacのループバックに公開
-├── compose.test.yaml      試験用の一時DB。後続段階で試験ブラウザを追加
-├── scripts/               環境別の初期化・検査・起動と移行、実DB検証
-├── infra/
-│   ├── nginx/             開発・試験用のHTTPSと振り分け
-│   ├── release/           公開用Nginx、APIの起動とDBの権限設定
-│   └── terraform/         ネットワーク、EC2、RDSなどの定義
-├── docs/                  要件、設計、機能定義、品質・運用手順
-└── ci/                    リポジトリの自動検証
-```
-
-`views` は共通部品と `composables` を組み合わせ、通信を `api` に集約する。画面を開き直したらサーバーの保存済みデータを再取得する。端末間の常時接続やオフライン用の複製は設けない。
+画面を開き直すと、APIから保存済みのデータを再取得する。端末間の常時接続やオフライン用の複製は設けない。
 
 ## 3. 主要な処理
 
@@ -213,7 +189,7 @@ sequenceDiagram
 
 画面の入力と表示はVitestとVue Test Utils、Serviceの業務判断はGoの単体テスト、HTTP応答は `httptest` で確認する。制約と同時更新はローカルMySQLで、画面から保存・再取得までの一連の操作はPlaywrightで確認する。
 
-次の番号は[要件定義書の完成条件](requirements.md#52-完成条件)の C-01〜C-19 に対応する。実装後の手順と機能別の確認先は[総合テスト設計書](quality/test-design.md#3-完成条件と総合テスト)にまとめる。
+表の番号は[完成条件](requirements.md#52-完成条件)のC-01〜C-19に対応する。手順と機能別の確認先は[総合テスト設計書](quality/test-design.md#3-完成条件と総合テスト)を参照。
 
 | 順 | 対応要件 | 操作と期待結果 | 主な確認先 |
 | --- | --- | --- | --- |
