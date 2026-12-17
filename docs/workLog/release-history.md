@@ -1,6 +1,6 @@
 # Release History
 
-このファイルは、内部向けバージョン別リリース履歴である。ユーザー公開用のリリースノートではなく、運用側が「どのバージョンに何が含まれ、どの確認を通したか」を短く把握するために使う。
+配布した版ごとに、変更点と確認結果を記録する内部向けの台帳。
 
 ## 運用ルール
 
@@ -14,4 +14,4 @@
 
 | Version | Artifact / Build | Commit | Release Date | Status | Added / Changed Features | Security / Privacy / Permissions | Data / External Services | Quality Gates | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 初版・実演 | Linux ARM64・Vue | `dd10d3c` | 2026-12-17 | Testing | 8-6〜8-9の時間限定実演 | HTTPSのみ、DB非公開 | AWS東京、復旧訓練は別State | PT全200回、隔離切り戻し、時点指定復旧と別接続からの再取得に合格。公開中のAPI 73件で5xxなし | [確認表](../operations/release-checklist.md)・[Issue #46](https://github.com/HidenoriMurai/MHWildsCraftBook/issues/46)。訓練用State復旧・訓練用DB撤去済み。16時20分に外部受信0件、非公開の再計画で差分なし。実機・ログアウト・停止とIP返却の結果・請求は検証保留 |
+| 初版・実演 | Linux ARM64・Vue | `dd10d3c` | 2026-12-17 | Testing | 8-6〜8-9の時間限定実演 | HTTPSのみ、DB非公開 | AWS東京、訓練環境は撤去済み | 性能200回、切り戻し、時点指定復旧に合格。API 73件で5xxなし。iPhone・Macの実機確認完了（本人申告） | 16時20分に公開終了。[公開記録](../operations/release-checklist.md#8-9-外部公開)に実機確認の範囲と保留項目を記載。ログアウト、停止・IP返却、実演環境の撤去・請求は[終了確認](../operations/release-checklist.md#撤去と翌日の確認)を参照 |
