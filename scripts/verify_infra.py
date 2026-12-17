@@ -1,4 +1,4 @@
-"""Check a fresh copy of the two roots. Never load real state, variables, credentials or backends."""
+"""Check each Terraform root in a fresh workspace. Never load real state, variables, credentials or backends."""
 import argparse
 import os
 from pathlib import Path
@@ -53,5 +53,5 @@ if __name__ == "__main__":
     if parser.parse_args().package_only:
         package(ROOT / "demo")
     else:
-        for stack in ("shared", "demo"):
+        for stack in ("shared", "demo", "recovery"):
             check(ROOT / stack)

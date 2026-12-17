@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -62,6 +63,50 @@ it('起動時と再表示時の照会が終わるまで図鑑を隠し、失敗�
   expect(request.mock.calls.map(([, init]) => init?.method)).toEqual(['GET', 'GET', 'GET'])
 })
 
+it('別のアプリから戻ると状態を再確認し、入力中のIDを保持する', async () => {
+  request.mockImplementation(async () => signedOut())
+  const wrapper = open()
+  await flushPromises()
+  await wrapper.get('#login-id').setValue(' 試験 ')
+  const hidden = vi.spyOn(document, 'hidden', 'get')
+  for (const away of [true, false]) {
+    hidden.mockReturnValue(away)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await wrapper.vm.$nextTick()
+    if (away) expect(wrapper.find('form').exists()).toBe(false)
+  }
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>('#login-id').element.value).toBe(' 試験 ')
+  expect(request.mock.calls.map(([, init]) => init?.method)).toEqual(['GET', 'GET'])
+  expect(postMessage).not.toHaveBeenCalled()
+
+  wrapper.unmount()
+  const reopened = open()
+  await flushPromises()
+  expect(reopened.get<HTMLInputElement>('#login-id').element.value).toBe('')
+})
+
+it('再確認の通信失敗後もIDだけを残し、別タブのログアウト通知で破棄する', async () => {
+  request.mockResolvedValueOnce(signedOut()).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(signedOut())
+  const wrapper = open()
+  await flushPromises()
+  await fill(wrapper)
+  await wrapper.get('[aria-label="パスワードを表示"]').trigger('click')
+  window.dispatchEvent(new Event('pagehide'))
+  window.dispatchEvent(new Event('pageshow'))
+  await flushPromises()
+  expect(wrapper.find('form').exists()).toBe(false)
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(wrapper.get<HTMLInputElement>('#login-id').element.value).toBe(' 試験 ')
+  expect(wrapper.get<HTMLInputElement>('#password').element.value).toBe('')
+  expect(wrapper.get('#password').attributes('type')).toBe('password')
+  receive({ data: 'leaving' })
+  receive({ data: 'signed-out' })
+  await wrapper.vm.$nextTick()
+  expect(wrapper.get<HTMLInputElement>('#login-id').element.value).toBe('')
+})
+
 it('未入力とIDの文字数を判定し、目のボタンで表示を切り替える', async () => {
   request.mockResolvedValueOnce(signedOut())
   const wrapper = open()
@@ -99,6 +144,7 @@ it('入力は加工せず一度だけ送信し、発行から30日で表示を�
   expect(wrapper.text()).toContain('起動確認')
   await vi.advanceTimersByTimeAsync(1)
   expect(wrapper.text()).toContain('有効期限')
+  expect(wrapper.get<HTMLInputElement>('#login-id').element.value).toBe('')
   expect(wrapper.text()).not.toContain('起動確認')
 })
 
@@ -140,6 +186,7 @@ it('ログインの成否が確認できず未認証のときは再入力を促�
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toContain('もう一度入力')
+  expect(wrapper.get<HTMLInputElement>('#login-id').element.value).toBe('')
   expect(wrapper.get<HTMLInputElement>('#password').element.value).toBe('')
   expect(request.mock.calls.map(([, init]) => init?.method)).toEqual(['GET', 'POST', 'GET'])
 })

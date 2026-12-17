@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, provide, watch } from 'vue'
+import { computed, inject, nextTick, provide, ref, watch } from 'vue'
 import { RouterView, routerKey } from 'vue-router'
 import { bookKey, createBook } from './composables/book'
 import { useSession } from './composables/useSession'
 import LoginView from './views/LoginView.vue'
 
 const router = inject(routerKey, null)
+// 再照会でログイン画面を作り直す間も、入力中のIDだけはこのタブに残す。
+const loginId = ref('')
 const { phase, message, check, login, logout, expire } = useSession(() => {
+  loginId.value = ''
   book.clear()
   void router?.replace('/')
 })
@@ -25,8 +28,9 @@ async function navigate(path: string, focus = false) {
     document.getElementById('book-search')?.focus()
   }
 }
-watch(phase, value => {
+watch(phase, (value, previous) => {
   if (value !== 'active') book.api.invalidate()
+  if (value === 'active' || (previous === 'signing-in' && value === 'checking')) loginId.value = ''
 }, { flush: 'sync' })
 </script>
 
@@ -68,6 +72,7 @@ watch(phase, value => {
         <p v-if="book.state.draft || book.state.materialDraft" class="notice mb-4" role="status">このタブで再ログインすると入力を復元できます。再読み込みやタブを閉じると入力は消えます。</p>
         <LoginView
           v-if="phase === 'anonymous' || phase === 'signing-in'"
+          v-model:login-id="loginId"
           :pending="phase === 'signing-in'"
           :message="message"
           @login="login"

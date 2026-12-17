@@ -143,7 +143,7 @@ MySQLは[AWSが2026年11月18日に一般提供を開始した9.7 LTS](https://a
 | Secrets Manager | RDS管理のマスターとAPI・移行・アカウント管理用の3件。用途別に実行時に取得 |
 | S3 | 実演環境と分けて管理するTerraformの状態ファイル（State）の保存先と、別の一時配布用バケット |
 
-[検証用コンテナ](../scripts/verify_infra.py)はTerraform 1.17.3のイメージをダイジェストで固定する。共通と実演の各ルートでAWS Provider 6.75.0を固定し、Linux ARM64とAMD64のロックファイルを照合する。GoとVueの[配布物](operations/aws-demo.md)には同じコミットを使う。EC2でのAPI起動前にPython 3とAWS CLI v2を使う。
+[検証用コンテナ](../scripts/verify_infra.py)はTerraform 1.17.3のイメージをダイジェストで固定する。共通・実演・復旧訓練の各ルートでAWS Provider 6.75.0を固定し、Linux ARM64とAMD64のロックファイルを照合する。GoとVueの[配布物](operations/aws-demo.md)には同じコミットを使う。EC2でのAPI起動前にPython 3とAWS CLI v2を使う。
 
 Stateは非公開のS3バケットに保存し、暗号化とバージョニングを有効にする。同時更新を防ぐため、[S3バックエンドのネイティブロック](https://developer.hashicorp.com/terraform/language/backend/s3)を使う。
 

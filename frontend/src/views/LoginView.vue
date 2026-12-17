@@ -4,7 +4,8 @@ import type { Credentials } from '../api/session'
 
 const props = defineProps<{ pending: boolean; message: string }>()
 const emit = defineEmits<{ login: [input: Credentials] }>()
-const form = reactive<Credentials>({ loginId: '', password: '' })
+const loginId = defineModel<string>('loginId', { required: true })
+const form = reactive({ loginId, password: '' })
 const revealed = ref(false)
 const idError = ref('')
 const passwordError = ref('')
