@@ -30,3 +30,40 @@ run "private_state_and_budget" {
     error_message = "Check budget and actual thresholds"
   }
 }
+
+run "notice_policy" {
+  command = plan
+
+  assert {
+    condition     = try(trimspace(jsondecode(aws_sns_topic_policy.notice.policy).Id) != "", false)
+    error_message = "The SNS topic policy needs an Id."
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_sns_topic_policy.notice.policy).Statement) == 2 &&
+      length(toset(compact([
+        for statement in jsondecode(aws_sns_topic_policy.notice.policy).Statement :
+        try(trimspace(statement.Sid), "")
+      ]))) == 2
+    )
+    error_message = "Both SNS statements need distinct, non-empty Sids."
+  }
+
+  assert {
+    condition = (
+      alltrue([for statement in jsondecode(aws_sns_topic_policy.notice.policy).Statement :
+        statement.Effect == "Allow" && statement.Action == "sns:Publish" &&
+        statement.Resource == aws_sns_topic.notice.arn &&
+        statement.Condition.StringEquals["aws:SourceAccount"] == var.account_id
+      ]) &&
+      { for statement in jsondecode(aws_sns_topic_policy.notice.policy).Statement :
+        statement.Principal.Service => statement.Condition.ArnLike["aws:SourceArn"]
+        } == {
+        "budgets.amazonaws.com"    = "arn:aws:budgets::${var.account_id}:budget/mhw-craftbook-monthly"
+        "cloudwatch.amazonaws.com" = "arn:aws:cloudwatch:ap-northeast-1:${var.account_id}:alarm:mhw-*"
+      }
+    )
+    error_message = "Only the project budget and CloudWatch alarms may publish to the notification topic."
+  }
+}

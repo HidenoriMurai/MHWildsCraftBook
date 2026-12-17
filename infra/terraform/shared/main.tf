@@ -55,16 +55,26 @@ resource "aws_sns_topic" "notice" {
 resource "aws_sns_topic_policy" "notice" {
   arn = aws_sns_topic.notice.arn
   policy = jsonencode({
+    Id      = "MhwCraftbookNoticePolicy"
     Version = "2012-10-17"
-    Statement = [for service, arn in {
-      "budgets.amazonaws.com"    = "arn:aws:budgets::${var.account_id}:budget/mhw-craftbook-monthly"
-      "cloudwatch.amazonaws.com" = "arn:aws:cloudwatch:ap-northeast-1:${var.account_id}:alarm:mhw-*"
+    Statement = [for sid, source in {
+      AllowBudgetNotifications = {
+        service = "budgets.amazonaws.com"
+        arn     = "arn:aws:budgets::${var.account_id}:budget/mhw-craftbook-monthly"
+      }
+      AllowCloudWatchAlarms = {
+        service = "cloudwatch.amazonaws.com"
+        arn     = "arn:aws:cloudwatch:ap-northeast-1:${var.account_id}:alarm:mhw-*"
+      }
       } : {
-      Effect   = "Allow", Principal = { Service = service }, Action = "sns:Publish"
-      Resource = aws_sns_topic.notice.arn
+      Sid       = sid
+      Effect    = "Allow"
+      Principal = { Service = source.service }
+      Action    = "sns:Publish"
+      Resource  = aws_sns_topic.notice.arn
       Condition = {
         StringEquals = { "aws:SourceAccount" = var.account_id }
-        ArnLike      = { "aws:SourceArn" = arn }
+        ArnLike      = { "aws:SourceArn" = source.arn }
       }
     }]
   })
