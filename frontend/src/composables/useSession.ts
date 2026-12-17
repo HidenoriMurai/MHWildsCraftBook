@@ -86,7 +86,7 @@ export function useSession(onLeave: () => void) {
 
   function conceal() {
     hidden = true
-    if (phase.value === 'active' || phase.value === 'checking') transition('checking')
+    if (phase.value === 'active' || phase.value === 'checking' || phase.value === 'anonymous') transition('checking')
   }
 
   function resume() {
